@@ -25,7 +25,7 @@
     if (entrando) return entrando;
     entrando = new Promise(resolve => {
       const tela = document.createElement('div');
-      tela.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#0c0c0c;display:flex;align-items:center;justify-content:center;padding:16px';
+      tela.style.cssText = 'visibility:visible;position:fixed;inset:0;z-index:99999;background:#0c0c0c;display:flex;align-items:center;justify-content:center;padding:16px';
       tela.innerHTML = '<form style="background:#fff;border-top:4px solid #e31e35;border-radius:12px;padding:24px;width:100%;max-width:320px;display:grid;gap:12px;font-size:15px">'
         + '<strong style="font-size:20px">Uai Tech</strong>'
         + '<label>Usuário<select name="usuario" style="width:100%;padding:10px;margin-top:4px"><option value="loja">Loja</option><option value="dono">Dono</option></select></label>'
@@ -46,6 +46,9 @@
     });
     return entrando;
   }
+
+  // O index.html começa escondido para o sistema não aparecer antes da tela de login.
+  const mostrar = () => document.documentElement?.classList.remove('verificando');
 
   function botaoSair() {
     const menu = document.getElementById('menu');
@@ -160,7 +163,7 @@
 
   let pronto = null;
   function entrar() {
-    if (!pronto) pronto = api('eu').then(botaoSair);
+    if (!pronto) pronto = api('eu').finally(mostrar).then(botaoSair); // sem internet, mostra a tela com o erro
     return pronto;
   }
 
