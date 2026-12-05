@@ -19,7 +19,8 @@ Os dois usam o mesmo banco D1 (`uaitech`). Este grava; o catálogo só lê.
 
 - `pdv/public/index.html`: a aplicação. `pdv/public/db-cloud.js` implementa a interface `claude.use('db' | 'assets')` que ela usa. A página começa escondida (classe `verificando`) e o `db-cloud.js` a mostra depois de confirmar o login.
 - `pdv/functions/`: API e fotos. `pdv/lib/auth.js`: login.
-- `schema.sql`: tabelas do D1, usadas também pelo catálogo.
+- `schema.sql`: tabelas do D1, usadas também pelo catálogo (`contas` e `sessoes` são só dele; o PDV não as expõe).
+- O importador de PDF recorta cada foto em alta resolução (escala 8 sobre a página).
 - `scripts/definir-senhas.ps1` (atalho `CRIAR-SENHAS.cmd`): define as senhas e republica.
 - `scripts/importar.mjs`: carrega uma exportação no banco. Com `--substituir` **apaga os dados atuais**; só com autorização do dono.
 - `scripts/teste.mjs`: teste de ponta a ponta.

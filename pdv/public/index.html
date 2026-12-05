@@ -464,9 +464,10 @@ async function abrirPdf(file){
     // recortar fotos da página renderizada
     const pages={};
     for(const it of ped.itens){ if(!it.foto) continue;
-      try{ const p=it.foto.p; if(!pages[p]){ const pg=await doc.getPage(p); const vp=pg.getViewport({scale:3}); const c=document.createElement('canvas'); c.width=vp.width; c.height=vp.height; await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise; pages[p]=c; }
-        const c=pages[p], k=3, cut=document.createElement('canvas'); cut.width=Math.round(it.foto.w*k); cut.height=Math.round(it.foto.h*k);
-        cut.getContext('2d').drawImage(c, it.foto.x*k, it.foto.top*k, it.foto.w*k, it.foto.h*k, 0,0,cut.width,cut.height);
+      // desenha só o quadrado da foto, em alta resolução (a página inteira nesse tamanho não cabe num celular)
+      try{ const p=it.foto.p; if(!pages[p]) pages[p]=await doc.getPage(p);
+        const k=8, cut=document.createElement('canvas'); cut.width=Math.round(it.foto.w*k); cut.height=Math.round(it.foto.h*k);
+        await pages[p].render({canvasContext:cut.getContext('2d'),viewport:pages[p].getViewport({scale:k,offsetX:-it.foto.x*k,offsetY:-it.foto.top*k})}).promise;
         const blob=await new Promise(r=>cut.toBlob(r,'image/jpeg',0.85)); it.fotoBlob=blob; it.fotoUrl=URL.createObjectURL(blob);
       }catch(e){ /* sem foto */ } }
     prepararRevisao(ped, file.name);
