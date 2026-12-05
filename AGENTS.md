@@ -17,7 +17,7 @@ Os dois usam o mesmo banco D1 (`uaitech`). Este grava; o catálogo só lê.
 
 ## Estrutura
 
-- `pdv/public/index.html`: a aplicação. `pdv/public/db-cloud.js` implementa a interface `claude.use('db' | 'assets')` que ela usa.
+- `pdv/public/index.html`: a aplicação. `pdv/public/db-cloud.js` implementa a interface `claude.use('db' | 'assets')` que ela usa. A página começa escondida (classe `verificando`) e o `db-cloud.js` a mostra depois de confirmar o login.
 - `pdv/functions/`: API e fotos. `pdv/lib/auth.js`: login.
 - `schema.sql`: tabelas do D1, usadas também pelo catálogo.
 - `scripts/definir-senhas.ps1` (atalho `CRIAR-SENHAS.cmd`): define as senhas e republica.
