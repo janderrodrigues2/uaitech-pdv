@@ -1,5 +1,6 @@
 # Define as senhas do PDV direto no Cloudflare e republica. Nada é salvo em arquivo.
 $ErrorActionPreference = 'Stop'
+$OutputEncoding = New-Object Text.UTF8Encoding $false  # senhas com acento
 $env:Path = "$env:ProgramFiles\nodejs;$env:Path"
 $env:WRANGLER_SEND_METRICS = 'false'
 $env:CLOUDFLARE_API_TOKEN = [Environment]::GetEnvironmentVariable('CLOUDFLARE_API_TOKEN', 'User')
