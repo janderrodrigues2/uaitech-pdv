@@ -1,0 +1,9 @@
+# Repositorio publico: nada de dados, senhas ou identificadores
+wrangler.toml
+.wrangler/
+.wrangler-local/
+.dev.vars
+.env
+dados/
+exportacao/
+*.log
