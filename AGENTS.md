@@ -51,6 +51,8 @@ Precisa de `pdv/wrangler.toml` (copie de `wrangler.example.toml` e coloque o `da
 3. Rode `wrangler pages dev --persist-to <pasta>` em `pdv/` (porta 8788) e em `catalogo/` do repositório do catálogo (porta 8789).
 4. `TESTE_SENHA=<senha da loja> node scripts/teste.mjs`.
 
+Para usar no computador sem login, acrescente `SEM_SENHA=1` ao `pdv/.dev.vars`. Só vale em `localhost`/`127.0.0.1`; nunca crie essa variável no Cloudflare. Retire-a antes de rodar `scripts/teste.mjs`, que confere o bloqueio sem login.
+
 Teste sempre com dados fictícios.
 
 ## Dados

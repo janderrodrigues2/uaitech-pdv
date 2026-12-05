@@ -39,7 +39,12 @@ export async function criarCookie(env, usuario) {
 
 export const cookieVazio = 'sessao=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0';
 
+// Só para desenvolvimento: exige SEM_SENHA=1 (no .dev.vars) E acesso pelo próprio computador.
+// A segunda condição mantém o site publicado protegido mesmo que a variável vá para lá por engano.
+const semSenha = (env, request) => env.SEM_SENHA === '1' && ['localhost', '127.0.0.1'].includes(new URL(request.url).hostname);
+
 export async function usuarioDe(env, request) {
+  if (semSenha(env, request)) return 'dono';
   if (!configurado(env)) return null;
   const m = /(?:^|;\s*)sessao=([^;]+)/.exec(request.headers.get('Cookie') || '');
   if (!m) return null;
