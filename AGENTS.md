@@ -10,7 +10,7 @@ PDV, estoque e caixa da Uai Tech (atacado de acessórios para celular), com logi
 
 | Repositório | Para quem |
 |---|---|
-| `uaitech-pdv` (este) | dono e loja (usuários `dono` e `loja`) |
+| `uaitech-pdv` (este) | dono, loja (usuários `dono` e `loja`) e funcionários (cadastrados pelo dono) |
 | `uaitech-catalogo` | clientes |
 
 Os dois usam o mesmo banco D1 (`uaitech`). Este grava; o catálogo só lê.
@@ -18,8 +18,9 @@ Os dois usam o mesmo banco D1 (`uaitech`). Este grava; o catálogo só lê.
 ## Estrutura
 
 - `pdv/public/index.html`: a aplicação. `pdv/public/db-cloud.js` implementa a interface `claude.use('db' | 'assets')` que ela usa. A página começa escondida (classe `verificando`) e o `db-cloud.js` a mostra depois de confirmar o login.
-- `pdv/functions/`: API e fotos. `pdv/lib/auth.js`: login.
-- `schema.sql`: tabelas do D1, usadas também pelo catálogo (`contas` e `sessoes` são só dele; o PDV não as expõe).
+- `pdv/functions/`: API e fotos. `pdv/lib/auth.js`: login (`dono` e `loja` com senha em secret; funcionários na tabela `funcionarios`, senha PBKDF2; papel `dono`, `loja` ou `funcionario`).
+- Telas só do dono (menu Administração): Funcionários (cadastrar, trocar senha, desativar) e Histórico de alterações.
+- `schema.sql`: tabelas do D1, usadas também pelo catálogo (`contas` e `sessoes` são só dele; o PDV não as expõe). `funcionarios` e `historico` são só do PDV. Ao publicar uma mudança de tabela, aplique o schema no banco publicado antes do deploy (`wrangler d1 execute uaitech --remote --file schema.sql`).
 - O importador de PDF recorta cada foto em alta resolução (escala 8 sobre a página).
 - `scripts/definir-senhas.ps1` (atalho `CRIAR-SENHAS.cmd`): define as senhas e republica.
 - `scripts/importar.mjs`: carrega uma exportação no banco. Com `--substituir` **apaga os dados atuais**; só com autorização do dono.
@@ -32,7 +33,9 @@ Os dois usam o mesmo banco D1 (`uaitech`). Este grava; o catálogo só lê.
 - Capas não se separam por cor; películas sim. Modelos 13, 13 Pro e 13 Pro Max são diferentes.
 - Custo unitário = subtotal do item ÷ quantidade, com frete rateado pelo valor; o estoque guarda o custo médio.
 - O custo médio é sempre arredondado em 2 casas decimais (o último custo guarda 4).
-- Toda rota, menos o login, exige sessão.
+- Toda rota, menos o login, exige sessão. `/api/funcionarios` e `/api/historico` são só do dono.
+- Vendas, caixas e recebimentos têm histórico: toda criação, alteração e exclusão feita por `/api/doc` grava em `historico` (quem, quando, antes e depois) no mesmo lote da gravação. É no servidor, então vale para qualquer tela. Não grave essas coleções por outro caminho.
+- Funcionário desativado ou com senha trocada perde a sessão na hora. Funcionários nunca são apagados (o histórico aponta para eles). Usuários `dono` e `loja` são reservados.
 - Toda gravação precisa subir a versão da coleção (tabela `versoes`), senão os outros aparelhos e o catálogo não percebem.
 - Mudanças em campos do banco precisam continuar lendo os registros antigos.
 

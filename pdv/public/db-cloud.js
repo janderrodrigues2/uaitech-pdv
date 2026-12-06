@@ -28,7 +28,7 @@
       tela.style.cssText = 'visibility:visible;position:fixed;inset:0;z-index:99999;background:#0c0c0c;display:flex;align-items:center;justify-content:center;padding:16px';
       tela.innerHTML = '<form style="background:#fff;border-top:4px solid #e31e35;border-radius:12px;padding:24px;width:100%;max-width:320px;display:grid;gap:12px;font-size:15px">'
         + '<strong style="font-size:20px">Uai Tech</strong>'
-        + '<label>Usuário<select name="usuario" style="width:100%;padding:10px;margin-top:4px"><option value="loja">Loja</option><option value="dono">Dono</option></select></label>'
+        + '<label>Usuário<input name="usuario" autocomplete="username" autocapitalize="none" spellcheck="false" required style="width:100%;box-sizing:border-box;padding:10px;margin-top:4px"></label>'
         + '<label>Senha<input name="senha" type="password" autocomplete="current-password" required style="width:100%;box-sizing:border-box;padding:10px;margin-top:4px"></label>'
         + '<p role="alert" style="color:#b3261e;margin:0" hidden></p>'
         + '<button style="background:#e31e35;color:#fff;border:0;border-radius:8px;padding:12px;font-weight:600">Entrar</button></form>';
@@ -37,12 +37,12 @@
         e.preventDefault();
         aviso.hidden = true;
         try {
-          await api('login', { method: 'POST', body: { usuario: form.usuario.value, senha: form.senha.value } });
+          window.claude.eu = await api('login', { method: 'POST', body: { usuario: form.usuario.value.trim().toLowerCase(), senha: form.senha.value } });
           tela.remove(); entrando = null; resolve();
         } catch (err) { aviso.textContent = err.message; aviso.hidden = false; }
       });
       document.body.appendChild(tela);
-      form.senha.focus();
+      form.usuario.focus();
     });
     return entrando;
   }
@@ -53,6 +53,10 @@
   function botaoSair() {
     const menu = document.getElementById('menu');
     if (!menu) return;
+    const quem = document.createElement('div');
+    quem.style.cssText = 'padding:8px 16px;font-size:13px;opacity:.7';
+    quem.textContent = 'Entrou como ' + (window.claude.eu?.nome || '');
+    menu.appendChild(quem);
     const b = document.createElement('button');
     b.type = 'button'; b.textContent = 'Sair';
     b.onclick = async () => { await api('sair', { method: 'POST' }); location.reload(); };
@@ -163,11 +167,13 @@
 
   let pronto = null;
   function entrar() {
-    if (!pronto) pronto = api('eu').finally(mostrar).then(botaoSair); // sem internet, mostra a tela com o erro
+    if (!pronto) pronto = api('eu').then(eu => { window.claude.eu = eu; }).finally(mostrar).then(botaoSair); // sem internet, mostra a tela com o erro
     return pronto;
   }
 
   window.claude = {
+    api,
+    eu: null,
     async use(nome) {
       await entrar();
       return nome === 'db' ? db : nome === 'assets' ? assets : null;

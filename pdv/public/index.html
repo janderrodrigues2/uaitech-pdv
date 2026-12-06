@@ -57,7 +57,7 @@ section.view{padding-top:20px;display:flex;flex-direction:column;gap:18px}
 .btn.danger{color:var(--bad);border-color:var(--bad)}
 .btn.small{padding:5px 10px;font-size:13px}
 .btn:disabled{opacity:.5;cursor:not-allowed}
-input[type=text],input[type=number],input[type=search],input[type=tel],input[type=date],input:not([type]),select{font:14px var(--f-body);color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:7px;padding:7px 9px;min-width:0}
+input[type=text],input[type=number],input[type=search],input[type=tel],input[type=date],input[type=password],input:not([type]),select{font:14px var(--f-body);color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:7px;padding:7px 9px;min-width:0}
 input.money{width:90px;text-align:right;font-variant-numeric:tabular-nums}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .spacer{flex:1}
@@ -177,6 +177,9 @@ header.top{display:flex !important;align-items:center;gap:12px}
     <button id="tab-entradas" data-v="entradas">Entradas lançadas</button>
     <button id="tab-perdas" data-v="perdas">Perdas</button>
     <button id="tab-modelos" data-v="modelos">Modelos</button>
+    <div class="menu-grupo so-dono" hidden>Administração</div>
+    <button id="tab-historico" class="so-dono" data-v="historico" hidden>Histórico de alterações</button>
+    <button id="tab-funcionarios" class="so-dono" data-v="funcionarios" hidden>Funcionários</button>
   </nav>
 
   <section class="view" id="v-vender"></section>
@@ -190,6 +193,8 @@ header.top{display:flex !important;align-items:center;gap:12px}
   <section class="view" id="v-entradas" hidden></section>
   <section class="view" id="v-modelos" hidden></section>
   <section class="view" id="v-perdas" hidden></section>
+  <section class="view" id="v-historico" hidden></section>
+  <section class="view" id="v-funcionarios" hidden></section>
 </div>
 <div class="toast" id="toast" hidden></div>
 
@@ -397,7 +402,7 @@ function thumb(src){ return src ? h('img',{class:'thumb',src,alt:''}) : h('div',
 const S = { db:null, assets:null, produtos:new Map(), variacoes:new Map(), entradas:[], loaded:{p:false,v:false,e:false}, modelos:new Map(), soConferir:false, buscaMod:'', view:'vender', rev:null, busy:false, busca:'', filtroTipo:'', nova:{}, apagar:null, novoNome:'' };
 
 // ---------- navegação ----------
-const VIEWS=['vender','caixa','pendencias','relatorio','clientes','reposicao','importar','produtos','entradas','perdas','modelos'];
+const VIEWS=['vender','caixa','pendencias','relatorio','clientes','reposicao','importar','produtos','entradas','perdas','modelos','historico','funcionarios'];
 function abrirMenu(abre){ $('#menu').hidden=!abre; $('#scrim').hidden=!abre; $('#menu-btn').setAttribute('aria-expanded',abre); if(abre){ const b=$('#menu button[aria-current="page"]')||$('#menu button[data-v]'); b&&b.focus(); } }
 $('#menu-btn').addEventListener('click',()=>abrirMenu($('#menu').hidden));
 $('#menu-fechar').addEventListener('click',()=>abrirMenu(false));
@@ -415,6 +420,7 @@ function go(v){ S.view=v; const mv=v==='pendencias'?'relatorio':v; document.quer
   const db = await (window.claude?.use ? claude.use('db') : null);
   S.assets = await (window.claude?.use ? claude.use('assets') : null);
   if(!db){ $('#status').textContent='Sem banco de dados: não é possível salvar.'; render(); return; }
+  if(window.claude?.eu?.papel==='dono') document.querySelectorAll('.so-dono').forEach(e=>e.hidden=false);
   S.db=db; const timer=setTimeout(()=>{ $('#status').textContent='O banco de dados está demorando para responder…'; },10000);
   const done=()=>{ if(S.loaded.p&&S.loaded.v&&S.loaded.e){ clearTimeout(timer); $('#status').textContent='Salvo automaticamente'; } };
   const err=e=>{ clearTimeout(timer); $('#status').textContent='Não consegui ler o banco de dados ('+e.code+').'; };
@@ -430,8 +436,78 @@ function varsDe(pid){ return [...S.variacoes.values()].filter(v=>v.produtoId===p
 function precoDe(v){ const p=S.produtos.get(v.produtoId); return v.precoVenda!=null ? v.precoVenda : (p?.precoVenda ?? null); }
 
 // ---------- render ----------
-function render(){ try{ atualizarBadge(); }catch(e){} if(S.view==='vender') renderVender(); else if(S.view==='caixa') renderCaixa(); else if(S.view==='pendencias') renderPendencias(); else if(S.view==='relatorio'){ if(!S.rel.dados&&!S.rel.carregando&&S.db) carregarRelatorio(); else renderRelatorio(); } else if(S.view==='clientes') renderClientes(); else if(S.view==='perdas') renderPerdas(); else if(S.view==='reposicao') renderReposicao(); else if(S.view==='importar') renderImportar(); else if(S.view==='produtos') renderProdutos(); else if(S.view==='modelos') renderModelos(); else if(S.view==='entradas') renderEntradas(); }
+function render(){ try{ atualizarBadge(); }catch(e){} if(S.view==='vender') renderVender(); else if(S.view==='caixa') renderCaixa(); else if(S.view==='pendencias') renderPendencias(); else if(S.view==='relatorio'){ if(!S.rel.dados&&!S.rel.carregando&&S.db) carregarRelatorio(); else renderRelatorio(); } else if(S.view==='clientes') renderClientes(); else if(S.view==='perdas') renderPerdas(); else if(S.view==='reposicao') renderReposicao(); else if(S.view==='importar') renderImportar(); else if(S.view==='produtos') renderProdutos(); else if(S.view==='modelos') renderModelos(); else if(S.view==='entradas') renderEntradas(); else if(S.view==='historico') renderHistorico(); else if(S.view==='funcionarios') renderFuncionarios(); }
 
+// ===== ADMINISTRAÇÃO (só o dono): funcionários e histórico de alterações =====
+const api=(c,o)=>claude.api(c,o);
+const F={ itens:null, novo:{nome:'',usuario:'',senha:''}, senhaDe:null, senha:'' };
+async function carregarFuncionarios(){ try{ F.itens=(await api('funcionarios')).itens; }catch(e){ toast('Não carreguei: '+(e.message||e.code)); F.itens=F.itens||[]; } renderFuncionarios(); }
+async function acaoFuncionario(caminho,metodo,corpo,msg){ try{ await api(caminho,{method:metodo,body:corpo}); toast(msg); await carregarFuncionarios(); return true; }catch(e){ toast(e.message||e.code); return false; } }
+function renderFuncionarios(){
+  const root=$('#v-funcionarios'); if(F.itens===null){ F.itens=undefined; carregarFuncionarios(); }
+  if(!F.itens){ root.replaceChildren(h('p',{class:'muted'},'Carregando…')); return; }
+  root.replaceChildren(
+    h('div',{class:'panel',style:'display:flex;flex-direction:column;gap:8px'},h('h3',null,'Novo funcionário'),
+      h('p',{class:'muted',style:'margin:0'},'O funcionário entra com o usuário e a senha que você criar aqui. Tudo o que ele mexer em vendas e caixa fica registrado no histórico.'),
+      h('div',{class:'row'},
+        h('input',{id:'fn-nome',placeholder:'Nome (ex.: Maria)',value:F.novo.nome,style:'flex:1;min-width:160px',oninput:e=>F.novo.nome=e.target.value}),
+        h('input',{id:'fn-usuario',placeholder:'Usuário (ex.: maria)',value:F.novo.usuario,autocapitalize:'none',style:'width:170px',oninput:e=>F.novo.usuario=e.target.value.toLowerCase()}),
+        h('input',{id:'fn-senha',type:'password',placeholder:'Senha (mín. 6)',autocomplete:'new-password',value:F.novo.senha,style:'width:170px',oninput:e=>F.novo.senha=e.target.value})),
+      h('div',{class:'row'},h('button',{class:'btn primary',id:'btn-criar-func',onclick:async()=>{ if(await acaoFuncionario('funcionarios','POST',{...F.novo},'Funcionário cadastrado')){ F.novo={nome:'',usuario:'',senha:''}; renderFuncionarios(); } }},'Cadastrar'))),
+    F.itens.length?h('div',{class:'panel'},h('h3',null,'Funcionários'),...F.itens.map(f=>h('div',{class:'row',style:'padding:8px 0;border-top:1px solid var(--line);justify-content:space-between'},
+      h('div',null,h('b',null,f.nome),' ',h('span',{class:'muted'},'('+f.usuario+')'),' ',h('span',{class:'chip '+(f.ativo?'accent':'bad')},f.ativo?'ativo':'desativado')),
+      h('div',{class:'row'},
+        F.senhaDe===f.usuario
+          ?[h('input',{type:'password',placeholder:'Nova senha (mín. 6)',autocomplete:'new-password',style:'width:170px',oninput:e=>F.senha=e.target.value}),
+            h('button',{class:'btn small primary',onclick:async()=>{ if(await acaoFuncionario('funcionarios/'+f.usuario,'PATCH',{senha:F.senha},'Senha trocada')){ F.senhaDe=null; F.senha=''; renderFuncionarios(); } }},'Salvar'),
+            h('button',{class:'btn small',onclick:()=>{ F.senhaDe=null; F.senha=''; renderFuncionarios(); }},'Cancelar')]
+          :[h('button',{class:'btn small',onclick:()=>{ F.senhaDe=f.usuario; F.senha=''; renderFuncionarios(); }},'Trocar senha'),
+            h('button',{class:'btn small '+(f.ativo?'danger':''),onclick:()=>acaoFuncionario('funcionarios/'+f.usuario,'PATCH',{ativo:!f.ativo},f.ativo?'Funcionário desativado':'Funcionário reativado')},f.ativo?'Desativar':'Reativar')]))))
+    :h('p',{class:'muted'},'Nenhum funcionário cadastrado ainda.'));
+}
+const HI={ itens:null, col:'', carregando:false, fim:false };
+const ROTULO={ status:'Situação', total:'Total', bruto:'Subtotal', desconto:'Desconto', itens:'Itens', pagamentos:'Pagamentos', recebido:'Recebido', pendente:'A receber', clienteNome:'Cliente', clienteId:'Cliente (código)', canceladaEm:'Cancelada em', editadoEm:'Editada em', movs:'Movimentações', inicial:'Valor inicial', contado:'Valor contado', diferenca:'Diferença', fechadoEm:'Fechado em', abertoEm:'Aberto em', resumo:'Resumo', valor:'Valor', forma:'Forma', obs:'Observação', numero:'Número', caixaId:'Caixa', custoTotal:'Custo', criadoEm:'Criada em', devolvidoEm:'Devolvida em' };
+const COLUNA={ vendas:'Venda', caixas:'Caixa', recebimentos:'Recebimento' };
+function dataHoraBr(iso){ return iso?new Date(iso).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):''; }
+function valorHist(k,v){
+  if(v==null) return '—';
+  if(k==='itens'&&Array.isArray(v)) return v.length?v.map(i=>(i.qtd||0)+'× '+(i.modelo||i.produto||'?')+(i.preco!=null?' ('+R$(i.preco)+')':'')).join(', '):'nenhum';
+  if(k==='pagamentos'&&Array.isArray(v)) return v.length?v.map(p=>(p.forma||'?')+' '+R$(p.valor)).join(', '):'nenhum';
+  if(k==='movs'&&Array.isArray(v)) return v.length?v.map(m=>(m.tipo||'?')+' '+R$(m.valor)+(m.obs?' ('+m.obs+')':'')).join(', '):'nenhuma';
+  if(typeof v==='number') return /total|bruto|desconto|recebido|pendente|inicial|contado|diferenca|valor|custo/i.test(k)?R$(v):String(v);
+  if(typeof v==='string') return /Em$|^em$/.test(k)&&/^\d{4}-\d\d-\d\dT/.test(v)?dataHoraBr(v):v;
+  const s=JSON.stringify(v); return s.length>200?s.slice(0,200)+'…':s;
+}
+async function carregarHistorico(mais){
+  if(HI.carregando) return; HI.carregando=true;
+  try{
+    const antes=mais&&HI.itens.length?HI.itens[HI.itens.length-1].id:0;
+    const r=(await api('historico?limite=50'+(HI.col?'&col='+HI.col:'')+(antes?'&antes='+antes:''))).itens;
+    HI.itens=mais?[...HI.itens,...r]:r; HI.fim=r.length<50;
+  }catch(e){ toast('Não carreguei: '+(e.message||e.code)); HI.itens=HI.itens||[]; }
+  HI.carregando=false; renderHistorico();
+}
+function renderHistorico(){
+  const root=$('#v-historico'); if(HI.itens===null){ HI.itens=undefined; carregarHistorico(false); }
+  if(!HI.itens){ root.replaceChildren(h('p',{class:'muted'},'Carregando…')); return; }
+  const linha=x=>{
+    const campos=x.acao==='alterou'?Object.keys(x.antes||{}).filter(k=>k!=='editadoEm'||Object.keys(x.antes).length===1):[];
+    return h('div',{class:'panel',style:'display:flex;flex-direction:column;gap:6px'},
+      h('div',{class:'row',style:'justify-content:space-between'},
+        h('div',null,h('b',null,x.nome),' ',h('span',{class:'muted'},'('+x.usuario+')'),' ',h('span',{class:'chip '+(x.acao==='apagou'?'bad':x.acao==='criou'?'accent':'warn')},x.acao==='criou'?'criou':x.acao==='apagou'?'apagou':'alterou')),
+        h('span',{class:'muted'},dataHoraBr(x.em))),
+      h('div',null,h('span',{class:'chip'},COLUNA[x.col]||x.col),' ',x.ref||''),
+      x.acao==='alterou'?h('div',{style:'display:flex;flex-direction:column;gap:3px;font-size:13px'},campos.map(k=>h('div',null,h('b',null,(ROTULO[k]||k)+': '),h('span',{class:'muted'},valorHist(k,x.antes[k])),' → ',valorHist(k,x.depois[k])))):null,
+      x.acao==='apagou'&&x.antes?h('div',{class:'muted',style:'font-size:13px'},'Estava assim: '+(x.col==='vendas'?valorHist('itens',x.antes.itens)+' — total '+R$(x.antes.total):JSON.stringify(x.antes).slice(0,200))):null,
+      x.acao==='criou'&&x.depois&&x.col==='vendas'?h('div',{class:'muted',style:'font-size:13px'},valorHist('itens',x.depois.itens)+' — total '+R$(x.depois.total)):null);
+  };
+  root.replaceChildren(...[
+    h('div',{class:'row'},
+      h('select',{id:'hi-col',onchange:e=>{ HI.col=e.target.value; HI.itens=null; renderHistorico(); }},[['','Tudo'],['vendas','Vendas'],['caixas','Caixas'],['recebimentos','Recebimentos']].map(([v,n])=>h('option',{value:v,selected:HI.col===v},n))),
+      h('button',{class:'btn small',onclick:()=>{ HI.itens=null; renderHistorico(); }},'Atualizar')),
+    HI.itens.length?HI.itens.map(linha):h('p',{class:'muted'},'Nenhuma alteração registrada ainda.'),
+    HI.itens.length&&!HI.fim?h('button',{class:'btn',onclick:()=>carregarHistorico(true)},'Ver mais antigas'):null].flat().filter(Boolean));
+}
 // ===== LANÇAR PEDIDO =====
 function renderImportar(){
   const root=$('#v-importar'); if(S.busy) return; // não redesenha durante o lançamento
