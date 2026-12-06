@@ -574,13 +574,13 @@ async function lancar(){
       const custo=r4(it.custoUnit*fator);
       for(const v of it.vars){ const q=+v.qtd||0; if(q<=0) continue;
         const ex=varsDe(pid).find(x=>chaveModelo(x.modelo)===chaveModelo(v.modelo));
-        if(ex){ const e0=ex.estoque||0, cm0=ex.custoMedio||0; const e1=e0+q; const cm1= e0>0 ? r4((e0*cm0+q*custo)/e1) : custo;
+        if(ex){ const e0=ex.estoque||0, cm0=ex.custoMedio||0; const e1=e0+q; const cm1= e0>0 ? r2((e0*cm0+q*custo)/e1) : r2(custo);
           await db.doc('variacoes/'+ex.id).update({estoque:e1,custoMedio:cm1,ultimoCusto:custo,atualizadoEm:agora});
           S.variacoes.set(ex.id,{...ex,estoque:e1,custoMedio:cm1,ultimoCusto:custo});
           linhas.push({produtoId:pid,variacaoId:ex.id,produto:prod.nome,modelo:v.modelo,cor:v.cor,qtd:q,custo,estoqueAntes:e0,custoMedioAntes:cm0,custoMedioDepois:cm1});
-        } else { const ref=db.collection('variacoes').doc(); const nv={produtoId:pid,modelo:v.modelo.trim(),cor:(v.cor||'').trim(),estoque:q,custoMedio:custo,ultimoCusto:custo,precoVenda:null,atualizadoEm:agora};
+        } else { const ref=db.collection('variacoes').doc(); const nv={produtoId:pid,modelo:v.modelo.trim(),cor:(v.cor||'').trim(),estoque:q,custoMedio:r2(custo),ultimoCusto:custo,precoVenda:null,atualizadoEm:agora};
           await ref.set(nv); S.variacoes.set(ref.id,{id:ref.id,...nv});
-          linhas.push({produtoId:pid,variacaoId:ref.id,produto:prod.nome,modelo:nv.modelo,cor:nv.cor,qtd:q,custo,estoqueAntes:0,custoMedioAntes:0,custoMedioDepois:custo}); }
+          linhas.push({produtoId:pid,variacaoId:ref.id,produto:prod.nome,modelo:nv.modelo,cor:nv.cor,qtd:q,custo,estoqueAntes:0,custoMedioAntes:0,custoMedioDepois:r2(custo)}); }
       }
     }
     const totalItens=ativos.reduce((s,i)=>s+valorItem(i),0);
@@ -661,7 +661,7 @@ function renderProdutos(){
         return h('tr',null,
           h('td',null,h('div',{style:'display:flex;align-items:center;gap:6px'},h('input',{type:'text',id:'vm-'+v.id,value:v.modelo||'',style:'min-width:110px;width:100%',onchange:e=>salvar('variacoes/'+v.id,{modelo:e.target.value.trim()})}),compatIcone(p,v))),
           h('td',{class:'n'},h('input',{type:'number',id:'ve-'+v.id,value:v.estoque||0,style:'width:72px;text-align:right',title:'Ajuste de estoque (não mexe no custo médio)',onchange:e=>salvar('variacoes/'+v.id,{estoque:parseInt(e.target.value||'0',10)})})),
-          h('td',{class:'n'},h('input',{type:'text',id:'vcm-'+v.id,class:'money',inputmode:'decimal',value:money(v.custoMedio),title:'Corrigir o custo médio à mão',onchange:e=>{ const c=parseMoney(e.target.value); if(c==null||c<0){toast('Custo inválido');renderProdutos();return;} salvar('variacoes/'+v.id,{custoMedio:r4(c)}); }})),
+          h('td',{class:'n'},h('input',{type:'text',id:'vcm-'+v.id,class:'money',inputmode:'decimal',value:money(v.custoMedio),title:'Corrigir o custo médio à mão',onchange:e=>{ const c=parseMoney(e.target.value); if(c==null||c<0){toast('Custo inválido');renderProdutos();return;} salvar('variacoes/'+v.id,{custoMedio:r2(c)}); }})),
           h('td',{class:'n muted'},R$(v.ultimoCusto)),
           h('td',{class:'n'},h('input',{type:'text',id:'vp-'+v.id,class:'money',inputmode:'decimal',value:money(v.precoVenda),placeholder:pv==null?'—':money(pv),title:'Deixe vazio para usar o preço do produto',onchange:e=>salvar('variacoes/'+v.id,{precoVenda:parseMoney(e.target.value)})})),
           h('td',{class:'n '+(m!=null&&m<0?'bad':'')},pct(m)),h('td',{class:'n'},mult(mk)),
@@ -684,7 +684,7 @@ async function apagarProduto(p,vs){ try{ for(const v of vs) await S.db.doc('vari
 async function addVariacao(pid){ const n=S.nova[pid]; if(!n||!n.modelo.trim()){ toast('Escreva o modelo da nova variação'); return; }
   if(varsDe(pid).some(v=>chaveModelo(v.modelo)===chaveModelo(n.modelo))){ toast('Essa variação já existe'); return; }
   const c=parseMoney(n.custo)||0; const e=parseInt(n.estoque||'0',10)||0;
-  try{ await S.db.collection('variacoes').doc().set({produtoId:pid,modelo:n.modelo.trim(),cor:(n.cor||'').trim(),estoque:e,custoMedio:r4(c),ultimoCusto:r4(c),precoVenda:null,atualizadoEm:new Date().toISOString()}); S.nova[pid]=null; toast('Variação adicionada'); }catch(err){ toast('Não salvou: '+(err.message||err.code)); } }
+  try{ await S.db.collection('variacoes').doc().set({produtoId:pid,modelo:n.modelo.trim(),cor:(n.cor||'').trim(),estoque:e,custoMedio:r2(c),ultimoCusto:r4(c),precoVenda:null,atualizadoEm:new Date().toISOString()}); S.nova[pid]=null; toast('Variação adicionada'); }catch(err){ toast('Não salvou: '+(err.message||err.code)); } }
 async function novoProduto(){ const nome=(S.novoNome||'').trim(); if(!nome){ toast('Escreva o nome do produto'); return; }
   try{ const ref=S.db.collection('produtos').doc(); await ref.set({nome,tipo:'',marca:'',fornecedor:'',codigoFornecedor:'',descricaoFornecedor:'',chave:'',precoVenda:null,fotoId:null,criadoEm:new Date().toISOString()}); S.novoNome=''; S.aberto=ref.id; toast('Produto criado. Agora adicione as variações.'); }catch(e){ toast('Não salvou: '+(e.message||e.code)); } }
 async function salvar(path,data){ if(!S.db) return; try{ await S.db.doc(path).update(data); toast('Salvo'); }catch(e){ toast('Não salvou: '+(e.message||e.code)); } }
@@ -735,7 +735,7 @@ async function desfazer(e){
   const db=S.db; if(!db) return;
   try{ for(const l of e.itens||[]){ const v=S.variacoes.get(l.variacaoId); if(!v) continue;
       const e0=v.estoque||0, cm0=v.custoMedio||0, e1=e0-l.qtd; let cm1=cm0;
-      if(e1>0){ cm1=r4((e0*cm0-l.qtd*l.custo)/e1); if(cm1<0) cm1=l.custoMedioAntes||0; } else cm1=l.custoMedioAntes||cm0;
+      if(e1>0){ cm1=r2((e0*cm0-l.qtd*l.custo)/e1); if(cm1<0) cm1=l.custoMedioAntes||0; } else cm1=l.custoMedioAntes||cm0;
       await db.doc('variacoes/'+v.id).update({estoque:e1,custoMedio:cm1}); S.variacoes.set(v.id,{...v,estoque:e1,custoMedio:cm1}); }
     await db.doc('entradas/'+e.id).delete(); S.desfazer=null; toast('Entrada desfeita. Estoque e custo médio recalculados.');
   }catch(err){ toast('Não consegui desfazer: '+(err.message||err.code)); }

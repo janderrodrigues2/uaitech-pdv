@@ -31,6 +31,7 @@ Os dois usam o mesmo banco D1 (`uaitech`). Este grava; o catálogo só lê.
 - Cliente com dívida não pode ser apagado.
 - Capas não se separam por cor; películas sim. Modelos 13, 13 Pro e 13 Pro Max são diferentes.
 - Custo unitário = subtotal do item ÷ quantidade, com frete rateado pelo valor; o estoque guarda o custo médio.
+- O custo médio é sempre arredondado em 2 casas decimais (o último custo guarda 4).
 - Toda rota, menos o login, exige sessão.
 - Toda gravação precisa subir a versão da coleção (tabela `versoes`), senão os outros aparelhos e o catálogo não percebem.
 - Mudanças em campos do banco precisam continuar lendo os registros antigos.
