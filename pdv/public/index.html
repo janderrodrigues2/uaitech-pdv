@@ -597,7 +597,7 @@ async function lancar(){
 }
 
 // ===== PRODUTOS =====
-function compatIcone(p,v){ if(!/pel/i.test((p.tipo||'')+' '+(p.nome||''))) return null; const l=(S.compat||{})[chaveModelo(v.modelo)]; if(!l||!l.length) return null;
+function compatIcone(p,v){ if(!/pel/i.test((p.tipo||'')+' '+(p.nome||'')) || /c[aâ]mera/i.test(p.nome||'')) return null; const l=(S.compat||{})[chaveModelo(v.modelo)]; if(!l||!l.length) return null;
   const pos=e=>{ const el=e.currentTarget, pop=el.querySelector('.compat-pop'); const r=el.getBoundingClientRect(); pop.style.display='block'; const w=pop.offsetWidth, ht=pop.offsetHeight;
     let x=r.right+8; if(x+w>innerWidth-8) x=Math.max(8,r.left-w-8); if(x+w>innerWidth-8) x=8; let y=r.top-6; if(y+ht>innerHeight-8) y=Math.max(8,innerHeight-ht-8); pop.style.left=x+'px'; pop.style.top=y+'px'; };
   const esc=e=>{ e.currentTarget.querySelector('.compat-pop').style.display=''; };
@@ -659,7 +659,7 @@ function renderProdutos(){
       h('thead',null,h('tr',null,h('th',null,'Modelo'),h('th',{class:'n'},'Estoque'),h('th',{class:'n'},'Custo médio'),h('th',{class:'n'},'Último custo'),h('th',{class:'n'},'Preço'),h('th',{class:'n'},'Margem'),h('th',{class:'n'},'Markup'),h('th',null,''))),
       h('tbody',null,...vs.map(v=>{ const pr=precoDe(v); const m=pr&&v.custoMedio?(pr-v.custoMedio)/pr:null; const mk=pr&&v.custoMedio?pr/v.custoMedio:null;
         return h('tr',null,
-          h('td',null,h('div',{style:'display:flex;align-items:center;gap:6px'},h('input',{type:'text',id:'vm-'+v.id,value:v.modelo||'',style:'min-width:110px;width:100%',onchange:e=>salvar('variacoes/'+v.id,{modelo:e.target.value.trim()})}),compatIcone(p,v))),
+          h('td',null,h('div',{style:'display:flex;align-items:center;gap:6px'},h('input',{type:'text',id:'vm-'+v.id,value:v.modelo||'',style:'min-width:110px;width:100%',onchange:e=>salvar('variacoes/'+v.id,{modelo:e.target.value.trim()})}),compatIcone(p,v)||h('span',{style:'flex:none;width:20px;height:20px'}))),
           h('td',{class:'n'},h('input',{type:'number',id:'ve-'+v.id,value:v.estoque||0,style:'width:72px;text-align:right',title:'Ajuste de estoque (não mexe no custo médio)',onchange:e=>salvar('variacoes/'+v.id,{estoque:parseInt(e.target.value||'0',10)})})),
           h('td',{class:'n'},h('input',{type:'text',id:'vcm-'+v.id,class:'money',inputmode:'decimal',value:money(v.custoMedio),title:'Corrigir o custo médio à mão',onchange:e=>{ const c=parseMoney(e.target.value); if(c==null||c<0){toast('Custo inválido');renderProdutos();return;} salvar('variacoes/'+v.id,{custoMedio:r2(c)}); }})),
           h('td',{class:'n muted'},R$(v.ultimoCusto)),
