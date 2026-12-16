@@ -148,10 +148,13 @@ header.top{display:flex !important;align-items:center;gap:12px}
 .seg button.on{background:var(--surface);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.12)}
 .seg button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .seg-n{font-size:12px;font-weight:600;color:var(--bad)}
+@media (max-width:420px){ .seg button{padding:7px 10px} }
 .compat{position:relative;flex:none;display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:var(--sunken);border:1px solid var(--line);color:var(--muted);font-size:12px;font-weight:700;cursor:help}
 .compat:hover,.compat:focus{background:var(--accent);border-color:var(--accent);color:#fff;outline:none}
 .compat-pop{display:none;position:fixed;z-index:60;width:max-content;max-width:min(300px,70vw);background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:10px 12px;font-size:13px;font-weight:400;line-height:1.45;text-align:left;white-space:normal;cursor:default}
 .compat-pop b{display:block;margin-bottom:4px}.compat-pop small{display:block;margin-top:6px;color:var(--muted);font-size:11px}
+#impressao{display:none}
+@media print{ body>*:not(#impressao){display:none!important} #impressao{display:block!important;color:#000;background:#fff;font:12px sans-serif} #impressao table{width:100%;border-collapse:collapse} #impressao th,#impressao td{border-bottom:1px solid #ccc;padding:3px 6px;text-align:left} #impressao .n{text-align:right} #impressao .cli td{font-weight:bold;border-top:2px solid #000;padding-top:8px} #impressao h1{font-size:18px;margin:0 0 4px} }
 </style>
 
 <div class="wrap">
@@ -186,6 +189,7 @@ header.top{display:flex !important;align-items:center;gap:12px}
   <section class="view" id="v-caixa" hidden></section>
   <section class="view" id="v-pendencias" hidden></section>
   <section class="view" id="v-relatorio" hidden></section>
+  <section class="view" id="v-vendas" hidden></section>
   <section class="view" id="v-clientes" hidden></section>
   <section class="view" id="v-reposicao" hidden></section>
   <section class="view" id="v-importar" hidden></section>
@@ -402,7 +406,7 @@ function thumb(src){ return src ? h('img',{class:'thumb',src,alt:''}) : h('div',
 const S = { db:null, assets:null, produtos:new Map(), variacoes:new Map(), entradas:[], loaded:{p:false,v:false,e:false}, modelos:new Map(), soConferir:false, buscaMod:'', view:'vender', rev:null, busy:false, busca:'', filtroTipo:'', nova:{}, apagar:null, novoNome:'' };
 
 // ---------- navegação ----------
-const VIEWS=['vender','caixa','pendencias','relatorio','clientes','reposicao','importar','produtos','entradas','perdas','modelos','historico','funcionarios'];
+const VIEWS=['vender','caixa','pendencias','relatorio','vendas','clientes','reposicao','importar','produtos','entradas','perdas','modelos','historico','funcionarios'];
 function abrirMenu(abre){ $('#menu').hidden=!abre; $('#scrim').hidden=!abre; $('#menu-btn').setAttribute('aria-expanded',abre); if(abre){ const b=$('#menu button[aria-current="page"]')||$('#menu button[data-v]'); b&&b.focus(); } }
 $('#menu-btn').addEventListener('click',()=>abrirMenu($('#menu').hidden));
 $('#menu-fechar').addEventListener('click',()=>abrirMenu(false));
@@ -411,7 +415,7 @@ document.querySelectorAll('header .logo, .menu-head .logo').forEach(el=>{ el.sty
 $('#scrim').addEventListener('click',()=>abrirMenu(false));
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!$('#menu').hidden){ abrirMenu(false); $('#menu-btn').focus(); } });
 document.querySelectorAll('#menu button[data-v]').forEach(b=>b.addEventListener('click',()=>{ abrirMenu(false); go(b.dataset.v); window.scrollTo(0,0); }));
-function go(v){ S.view=v; const mv=v==='pendencias'?'relatorio':v; document.querySelectorAll('#menu button[data-v]').forEach(b=>{ if(b.dataset.v===mv) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current'); });
+function go(v){ S.view=v; const mv=v==='pendencias'||v==='vendas'?'relatorio':v; document.querySelectorAll('#menu button[data-v]').forEach(b=>{ if(b.dataset.v===mv) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current'); });
   const tb=$('#menu button[data-v="'+mv+'"]'); $('#titulo-view').textContent=tb?tb.firstChild.textContent.trim():'';
   VIEWS.forEach(k=>$('#v-'+k).hidden=k!==v); render(); }
 
@@ -436,7 +440,7 @@ function varsDe(pid){ return [...S.variacoes.values()].filter(v=>v.produtoId===p
 function precoDe(v){ const p=S.produtos.get(v.produtoId); return v.precoVenda!=null ? v.precoVenda : (p?.precoVenda ?? null); }
 
 // ---------- render ----------
-function render(){ try{ atualizarBadge(); }catch(e){} if(S.view==='vender') renderVender(); else if(S.view==='caixa') renderCaixa(); else if(S.view==='pendencias') renderPendencias(); else if(S.view==='relatorio'){ if(!S.rel.dados&&!S.rel.carregando&&S.db) carregarRelatorio(); else renderRelatorio(); } else if(S.view==='clientes') renderClientes(); else if(S.view==='perdas') renderPerdas(); else if(S.view==='reposicao') renderReposicao(); else if(S.view==='importar') renderImportar(); else if(S.view==='produtos') renderProdutos(); else if(S.view==='modelos') renderModelos(); else if(S.view==='entradas') renderEntradas(); else if(S.view==='historico') renderHistorico(); else if(S.view==='funcionarios') renderFuncionarios(); }
+function render(){ try{ atualizarBadge(); }catch(e){} if(S.view==='vender') renderVender(); else if(S.view==='caixa') renderCaixa(); else if(S.view==='pendencias') renderPendencias(); else if(S.view==='vendas'){ if(!HV.itens&&!HV.carregando&&S.db) carregarHistVendas(); else renderHistVendas(); } else if(S.view==='relatorio'){ if(!S.rel.dados&&!S.rel.carregando&&S.db) carregarRelatorio(); else renderRelatorio(); } else if(S.view==='clientes') renderClientes(); else if(S.view==='perdas') renderPerdas(); else if(S.view==='reposicao') renderReposicao(); else if(S.view==='importar') renderImportar(); else if(S.view==='produtos') renderProdutos(); else if(S.view==='modelos') renderModelos(); else if(S.view==='entradas') renderEntradas(); else if(S.view==='historico') renderHistorico(); else if(S.view==='funcionarios') renderFuncionarios(); }
 
 // ===== ADMINISTRAÇÃO (só o dono): funcionários e histórico de alterações =====
 const api=(c,o)=>claude.api(c,o);
@@ -1146,7 +1150,8 @@ async function fecharCaixa(cx,R){ const contado=parseMoney(S.cx.contado);
 // ---------- PENDÊNCIAS ----------
 function subAbasRel(atual){ const tot=r2(S.vendasPend.reduce((s,v)=>s+v.pendente,0));
   return h('div',{class:'seg',role:'tablist'},
-    h('button',{role:'tab','aria-selected':String(atual==='relatorio'),class:atual==='relatorio'?'on':'',onclick:()=>{ if(atual!=='relatorio'){ go('relatorio'); window.scrollTo(0,0); } }},'Vendas'),
+    h('button',{role:'tab','aria-selected':String(atual==='relatorio'),class:atual==='relatorio'?'on':'',onclick:()=>{ if(atual!=='relatorio'){ go('relatorio'); window.scrollTo(0,0); } }},'Período'),
+    h('button',{role:'tab','aria-selected':String(atual==='vendas'),class:atual==='vendas'?'on':'',onclick:()=>{ if(atual!=='vendas'){ go('vendas'); window.scrollTo(0,0); } }},'Histórico'),
     h('button',{role:'tab','aria-selected':String(atual==='pendencias'),class:atual==='pendencias'?'on':'',onclick:()=>{ if(atual!=='pendencias'){ go('pendencias'); window.scrollTo(0,0); } }},'A receber',tot>0.009?h('span',{class:'seg-n'},R$(tot)):null)); }
 function renderPendencias(){
   const root=$('#v-pendencias');
@@ -1155,6 +1160,10 @@ function renderPendencias(){
     const grupos=new Map(); for(const v of S.vendasPend){ const k=v.clienteId||'_'; if(!grupos.has(k)) grupos.set(k,[]); grupos.get(k).push(v); }
     const total=r2(S.vendasPend.reduce((s,v)=>s+v.pendente,0));
     root.append(h('div',{class:'stats'},h('div',{class:'stat'},h('span',null,'Total a receber'),h('b',{class:total?'bad':''},R$(total))),h('div',{class:'stat'},h('span',null,'Clientes devendo'),h('b',null,qty(grupos.size)))));
+    if(grupos.size) root.append(h('div',{class:'panel row'},h('b',null,'Relatório de fiados'),h('span',{class:'muted',style:'font-size:13px'},'Todos os clientes devendo, com cada venda em aberto.'),h('span',{class:'spacer'}),
+      h('button',{class:'btn small primary',id:'fiado-imprimir',onclick:imprimirFiados},'Imprimir / PDF'),
+      h('button',{class:'btn small',id:'fiado-copiar',onclick:()=>copiar(textoFiados())},'Copiar texto'),
+      h('button',{class:'btn small',id:'fiado-planilha',onclick:planilhaFiados},'Baixar planilha')));
     if(!grupos.size){ root.append(h('div',{class:'panel'},h('h2',null,'Ninguém devendo'),h('p',{class:'muted'},'Quando uma venda fica a prazo (fiado), ela aparece aqui por cliente, até ser paga.'))); return; }
     if(!caixaAberto()) root.append(h('div',{class:'banner warn'},'O caixa está fechado. O recebimento fica registrado, mas sem entrar em nenhum caixa.'));
     const lista=[...grupos.entries()].map(([k,vs])=>({k,vs:vs.sort((a,b)=>(a.criadoEm||'').localeCompare(b.criadoEm||'')),deve:r2(vs.reduce((s,v)=>s+v.pendente,0))})).sort((a,b)=>b.deve-a.deve);
@@ -1192,6 +1201,71 @@ async function receber(g){ const R=S.rec[g.k]; let valor=R.conf; R.conf=null; if
 async function desfazerRecebimento(gp){ try{ for(const r of gp.itens){ const ref=S.db.doc('vendas/'+r.vendaId); const sn=await ref.get(); if(sn.exists){ const v=sn.data(); const pags=[...(v.pagamentos||[])]; const i=pags.findIndex(p=>p.pendencia&&p.em===r.em&&Math.abs(p.valor-r.valor)<0.005); if(i>=0){ pags.splice(i,1); await ref.update({pagamentos:pags,recebido:r2((v.recebido||0)-r.valor),pendente:r2((v.pendente||0)+r.valor)}); } }
     await S.db.doc('recebimentos/'+r.id).delete(); }
   S.desfRec=null; toast('Recebimento desfeito. O valor voltou para "A receber".'); }catch(e){ toast('Não desfez: '+(e.message||e.code)); } renderPendencias(); }
+
+// ---------- RELATÓRIO DE FIADOS ----------
+function dadosFiados(){ const m=new Map(); for(const v of S.vendasPend){ const k=v.clienteId||'_'; if(!m.has(k)) m.set(k,[]); m.get(k).push(v); }
+  const lista=[...m.entries()].map(([k,vs])=>{ const cli=S.clientes.get(k); return {nome:cli?.nome||vs[0].clienteNome||'Cliente sem cadastro',telefone:cli?.telefone||'',
+    vs:vs.sort((a,b)=>(a.criadoEm||'').localeCompare(b.criadoEm||'')),deve:r2(vs.reduce((s,v)=>s+v.pendente,0))}; }).sort((a,b)=>b.deve-a.deve);
+  return {lista,total:r2(lista.reduce((s,g)=>s+g.deve,0)),em:new Date()}; }
+const diaBr=iso=>iso?new Date(iso).toLocaleDateString('pt-BR'):'';
+const descVenda=v=>v.itens&&v.itens.length?'':(v.obs||'Saldo anterior');
+function textoFiados(){ const F=dadosFiados(); const l=[`*Relatório de fiados · ${F.em.toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}*`,''];
+  for(const g of F.lista){ l.push(`*${g.nome}*: ${R$(g.deve)}`); for(const v of g.vs) l.push(`  nº ${v.numero} de ${diaBr(v.criadoEm)}: ${R$(v.pendente)}`+(v.pendente<v.total-0.009?` (de ${R$(v.total)})`:'')+(descVenda(v)?` · ${descVenda(v)}`:'')); l.push(''); }
+  l.push(`*Total a receber: ${R$(F.total)}* · ${F.lista.length} cliente(s)`); return l.join('\n'); }
+function imprimirFiados(){ const F=dadosFiados(); let el=$('#impressao'); if(!el){ el=h('div',{id:'impressao'}); document.body.append(el); } el.replaceChildren(
+  h('h1',null,'Uai Tech · Relatório de fiados'),h('p',null,`Gerado em ${F.em.toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})} · ${F.lista.length} cliente(s) · Total a receber: `,h('b',null,R$(F.total))),
+  h('table',null,h('thead',null,h('tr',null,h('th',null,'Venda'),h('th',null,'Data'),h('th',null,'Observação'),h('th',{class:'n'},'Total da venda'),h('th',{class:'n'},'Já pago'),h('th',{class:'n'},'Falta'))),
+    h('tbody',null,...F.lista.flatMap(g=>[h('tr',{class:'cli'},h('td',{colspan:5},g.nome+(g.telefone?' · '+g.telefone:'')),h('td',{class:'n'},R$(g.deve))),
+      ...g.vs.map(v=>h('tr',null,h('td',null,'nº '+v.numero),h('td',null,diaBr(v.criadoEm)),h('td',null,descVenda(v)||(v.itens||[]).map(i=>`${i.qtd}× ${i.modelo}`).join(', ')),h('td',{class:'n'},R$(v.total)),h('td',{class:'n'},R$(v.recebido||0)),h('td',{class:'n'},R$(v.pendente))))])),
+    h('tfoot',null,h('tr',{class:'cli'},h('td',{colspan:5},'TOTAL A RECEBER'),h('td',{class:'n'},R$(F.total))))));
+  window.print(); }
+function baixarArquivo(nome,conteudo,tipo){ const a=h('a',{href:URL.createObjectURL(new Blob([conteudo],{type:tipo})),download:nome}); document.body.append(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1000); }
+function planilhaFiados(){ const F=dadosFiados(); const num=v=>(v||0).toFixed(2).replace('.',','); const q=t=>'"'+String(t??'').replace(/"/g,'""')+'"';
+  const l=[['Cliente','Telefone','Venda','Data','Observação','Total da venda','Já pago','Falta'].map(q).join(';')];
+  for(const g of F.lista) for(const v of g.vs) l.push([q(g.nome),q(g.telefone),v.numero,diaBr(v.criadoEm),q(descVenda(v)||(v.itens||[]).map(i=>`${i.qtd}x ${i.modelo}`).join(', ')),num(v.total),num(v.recebido),num(v.pendente)].join(';'));
+  l.push(['"TOTAL"','','','','','','',num(F.total)].join(';'));
+  baixarArquivo('fiados-'+new Date().toISOString().slice(0,10)+'.csv','﻿'+l.join('\r\n'),'text/csv;charset=utf-8'); toast('Planilha baixada. Abre no Excel ou no Google Planilhas.'); }
+
+// ---------- TODAS AS VENDAS (histórico completo, sem depender do dia) ----------
+const HV={ itens:null, carregando:false, fim:false, busca:'', achadas:null, erro:'' };
+const POR_PAGINA=50;
+async function carregarHistVendas(mais){ if(!S.db||HV.carregando) return; HV.carregando=true; HV.erro=''; if(!mais){ HV.itens=null; HV.fim=false; } renderHistVendas();
+  try{ let q=S.db.collection('vendas'); const ult=mais&&HV.itens&&HV.itens.length?HV.itens[HV.itens.length-1].criadoEm:null; if(ult) q=q.where('criadoEm','<',ult);
+    const s=await q.orderBy('criadoEm','desc').limit(POR_PAGINA).get(); const novos=s.docs.map(d=>({id:d.id,...d.data()}));
+    HV.itens=[...(mais&&HV.itens?HV.itens:[]),...novos]; HV.fim=novos.length<POR_PAGINA; }
+  catch(e){ HV.erro='Não consegui buscar as vendas ('+(e.code||e.message)+').'; if(!HV.itens) HV.itens=[]; }
+  HV.carregando=false; renderHistVendas(); }
+async function buscarHistVendas(){ const t=HV.busca.trim(); if(!t){ HV.achadas=null; renderHistVendas(); return; } HV.carregando=true; renderHistVendas();
+  try{ const res=new Map(); const n=t.replace(/^n[º°o]?\s*/i,'');
+    if(/^\d+$/.test(n)){ const s=await S.db.collection('vendas').where('numero','==',Number(n)).get(); s.docs.forEach(d=>res.set(d.id,{id:d.id,...d.data()})); }
+    const alvo=norm(t); const clis=[...S.clientes.values()].filter(c=>norm(c.nome||'').includes(alvo)).slice(0,10);
+    for(const c of clis){ const s=await S.db.collection('vendas').where('clienteId','==',c.id).get(); s.docs.forEach(d=>res.set(d.id,{id:d.id,...d.data()})); }
+    if(!/^\d+$/.test(n)){ const s=await S.db.collection('vendas').where('clienteNome','==',t).get(); s.docs.forEach(d=>res.set(d.id,{id:d.id,...d.data()})); }
+    HV.achadas=[...res.values()].sort((a,b)=>(b.criadoEm||'').localeCompare(a.criadoEm||'')); }
+  catch(e){ HV.erro='Não consegui buscar ('+(e.code||e.message)+').'; }
+  HV.carregando=false; renderHistVendas(); }
+function renderHistVendas(){
+  const root=$('#v-vendas');
+  comFoco(root,()=>{
+    root.append(subAbasRel('vendas'));
+    root.append(h('div',{class:'row'},
+      h('input',{type:'search',id:'hv-busca',placeholder:'Nº da venda ou nome do cliente',value:HV.busca,style:'flex:1;min-width:200px',oninput:e=>{ HV.busca=e.target.value; if(!HV.busca.trim()&&HV.achadas){ HV.achadas=null; renderHistVendas(); } },onkeydown:e=>{ if(e.key==='Enter') buscarHistVendas(); }}),
+      h('button',{class:'btn small primary',onclick:buscarHistVendas},'Buscar'),
+      HV.achadas?h('button',{class:'btn small',onclick:()=>{ HV.busca=''; HV.achadas=null; renderHistVendas(); }},'Limpar'):null,
+      h('span',{class:'spacer'}),h('button',{class:'btn small',onclick:()=>carregarHistVendas(false)},'Atualizar')));
+    if(HV.erro) root.append(h('div',{class:'banner bad'},HV.erro));
+    // mantém na lista as alterações feitas agora (editar, cancelar, receber)
+    const atual=new Map([...S.vendasRec,...S.vendasPend].map(v=>[v.id,v])); const fresca=v=>atual.get(v.id)||v;
+    if(HV.achadas){ const vs=HV.achadas.map(fresca); root.append(h('p',{class:'muted',style:'margin:0'},vs.length?`${vs.length} venda(s) encontrada(s), da mais nova para a mais antiga.`:'Nenhuma venda encontrada. Busque pelo número (ex.: 82) ou pelo nome do cliente.'));
+      if(vs.length) root.append(listaVendas(vs)); return; }
+    if(!HV.itens){ root.append(h('div',{class:'panel'},'Carregando vendas…')); return; }
+    const novas=S.vendasRec.filter(v=>HV.itens.length&&(v.criadoEm||'')>(HV.itens[0].criadoEm||'')); const vs=[...novas,...HV.itens.map(fresca)];
+    root.append(h('p',{class:'muted',style:'margin:0'},`Todas as vendas, da mais nova para a mais antiga, de qualquer dia. Mostrando ${qty(vs.length)}.`));
+    root.append(listaVendas(vs));
+    if(!HV.fim) root.append(h('div',{class:'row',style:'justify-content:center;margin-top:10px'},h('button',{class:'btn',id:'hv-mais',disabled:HV.carregando,onclick:()=>carregarHistVendas(true)},HV.carregando?'Carregando…':'Carregar mais '+POR_PAGINA)));
+    else if(vs.length) root.append(h('p',{class:'muted',style:'text-align:center'},'Essas são todas as vendas.'));
+  });
+}
 
 // ---------- RELATÓRIO ----------
 function periodoDatas(){ const R=S.rel; const d0=new Date(); d0.setHours(0,0,0,0); let ini, fim;
