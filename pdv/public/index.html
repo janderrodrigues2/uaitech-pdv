@@ -1169,7 +1169,12 @@ function renderPendencias(){
     const total=r2(S.vendasPend.reduce((s,v)=>s+v.pendente,0));
     root.append(h('div',{class:'stats'},h('div',{class:'stat'},h('span',null,'Total a receber'),h('b',{class:total?'bad':''},R$(total))),h('div',{class:'stat'},h('span',null,'Clientes devendo'),h('b',null,qty(grupos.size)))));
     if(grupos.size) root.append(h('div',{class:'panel row'},h('b',null,'Relatório de fiados'),h('span',{class:'muted',style:'font-size:13px'},'Todos os clientes devendo, com cada venda em aberto.'),h('span',{class:'spacer'}),
-      h('button',{class:'btn small primary',id:'fiado-imprimir',onclick:imprimirFiados},'Imprimir / PDF'),
+      S.fiadoPdf
+        ? h('span',{class:'row',style:'gap:6px'},h('b',null,'Qual relatório?'),
+            h('button',{class:'btn small primary',id:'fiado-simples',onclick:()=>{ S.fiadoPdf=false; renderPendencias(); imprimirFiados('simples'); }},'Simplificado'),
+            h('button',{class:'btn small primary',id:'fiado-completo',onclick:()=>{ S.fiadoPdf=false; renderPendencias(); imprimirFiados('completo'); }},'Completo'),
+            h('button',{class:'btn small',onclick:()=>{ S.fiadoPdf=false; renderPendencias(); }},'Cancelar'))
+        : h('button',{class:'btn small primary',id:'fiado-imprimir',onclick:()=>{ S.fiadoPdf=true; renderPendencias(); }},'Imprimir / PDF'),
       h('button',{class:'btn small',id:'fiado-copiar',onclick:()=>copiar(textoFiados())},'Copiar texto'),
       h('button',{class:'btn small',id:'fiado-planilha',onclick:planilhaFiados},'Baixar planilha')));
     if(!grupos.size){ root.append(h('div',{class:'panel'},h('h2',null,'Ninguém devendo'),h('p',{class:'muted'},'Quando uma venda fica a prazo (fiado), ela aparece aqui por cliente, até ser paga.'))); return; }
@@ -1218,13 +1223,18 @@ function dadosFiados(){ const m=new Map(); for(const v of S.vendasPend){ const k
 const diaBr=iso=>iso?new Date(iso).toLocaleDateString('pt-BR'):'';
 const descVenda=v=>v.itens&&v.itens.length?'':(v.obs||'Saldo anterior');
 function textoFiados(){ const F=dadosFiados(); const l=[`*Relatório de fiados · ${F.em.toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}*`,''];
-  for(const g of F.lista){ l.push(`*${g.nome}*: ${R$(g.deve)}`); for(const v of g.vs) l.push(`  nº ${v.numero} de ${diaBr(v.criadoEm)}: ${R$(v.pendente)}`+(v.pendente<v.total-0.009?` (de ${R$(v.total)})`:'')+(descVenda(v)?` · ${descVenda(v)}`:'')); l.push(''); }
+  for(const g of F.lista){ l.push(`*${g.nome}*: ${R$(g.deve)}`); for(const v of g.vs) l.push(`  ${diaBr(v.criadoEm)}: ${R$(v.pendente)}`); l.push(''); }
   l.push(`*Total a receber: ${R$(F.total)}* · ${F.lista.length} cliente(s)`); return l.join('\n'); }
-function imprimirFiados(){ const F=dadosFiados(); let el=$('#impressao'); if(!el){ el=h('div',{id:'impressao'}); document.body.append(el); }
+function imprimirFiados(modo){ const simples=modo==='simples'; const F=dadosFiados(); let el=$('#impressao'); if(!el){ el=h('div',{id:'impressao'}); document.body.append(el); }
   const quando=F.em.toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}); const nv=F.lista.reduce((s,g)=>s+g.vs.length,0);
   const marca=document.querySelector('header .logo img:not(.ic)');
   el.replaceChildren(
     h('div',{class:'rf-topo'},marca?h('img',{src:marca.src,alt:'Uai Tech'}):h('b',null,'UAI TECH'),h('div',{class:'rf-tit'},'Fiados em aberto',h('small',null,'Gerado em '+quando))),
+    ...(simples?[
+    h('table',{class:'rf-lista'},h('thead',null,h('tr',null,h('th',null,'Cliente'),h('th',{class:'n'},'Em aberto'))),
+      h('tbody',null,...F.lista.map(g=>h('tr',null,h('td',null,g.nome),h('td',{class:'n'},h('b',null,R$(g.deve)))))),
+      h('tfoot',null,h('tr',null,h('td',null,'Total a receber'),h('td',{class:'n'},R$(F.total)))))]:[
+
     h('div',{class:'rf-resumo'},h('div',{class:'rf-box total'},h('span',null,'Total a receber'),h('b',null,R$(F.total))),h('div',{class:'rf-box'},h('span',null,'Clientes'),h('b',null,String(F.lista.length))),h('div',{class:'rf-box'},h('span',null,'Vendas em aberto'),h('b',null,String(nv)))),
     h('h2',null,'Resumo por cliente'),
     h('table',{class:'rf-lista'},h('thead',null,h('tr',null,h('th',null,'Cliente'),h('th',{class:'n'},'Vendas'),h('th',{class:'n'},'Desde'),h('th',{class:'n'},'Em aberto'))),
@@ -1233,7 +1243,7 @@ function imprimirFiados(){ const F=dadosFiados(); let el=$('#impressao'); if(!el
     h('div',{class:'rf-det'},h('h2',null,'Vendas em aberto por cliente'),
       ...F.lista.map(g=>h('div',{class:'rf-cli'},h('div',{class:'rf-cli-cab'},h('span',null,g.nome),h('span',null,R$(g.deve))),
         h('table',null,h('tbody',null,...g.vs.map(v=>{ const parc=v.pendente<v.total-0.009; const obs=descVenda(v);
-          return h('tr',null,h('td',{style:'width:70px'},'nº '+v.numero),h('td',{style:'width:80px'},diaBr(v.criadoEm)),h('td',{class:'m'},[obs,parc?`pagou ${R$(v.recebido||0)} de ${R$(v.total)}`:''].filter(Boolean).join(' · ')),h('td',{class:'n'},R$(v.pendente))); })))))),
+          return h('tr',null,h('td',{style:'width:70px'},'nº '+v.numero),h('td',{style:'width:80px'},diaBr(v.criadoEm)),h('td',{class:'m'},[obs,parc?`pagou ${R$(v.recebido||0)} de ${R$(v.total)}`:''].filter(Boolean).join(' · ')),h('td',{class:'n'},R$(v.pendente))); })))))),]),
     h('div',{class:'rf-pe'},'Uai Tech · relatório gerado pelo sistema em '+quando));
   window.print(); }
 function baixarArquivo(nome,conteudo,tipo){ const a=h('a',{href:URL.createObjectURL(new Blob([conteudo],{type:tipo})),download:nome}); document.body.append(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1000); }
