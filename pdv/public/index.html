@@ -391,6 +391,8 @@ const EXEMPLO = {"fornecedor": "RxEletrônicos&Capinhas Acessórios ATACADO", "n
 // ---------- utilidades ----------
 const $ = s => document.querySelector(s);
 function h(tag, attrs, ...kids){ const el=document.createElement(tag);
+  // Campos de número viram texto com teclado numérico: assim o filtro abaixo funciona em todo navegador
+  if(tag==='input'&&attrs&&attrs.type==='number'){ attrs={...attrs,type:'text',inputmode:'numeric',autocomplete:'off'}; }
   if(attrs) for(const [k,v] of Object.entries(attrs)){ if(v==null||v===false) continue;
     if(k==='class') el.className=v; else if(k.startsWith('on')) el.addEventListener(k.slice(2),v);
     else if(k==='value') el.value=v; else if(k==='checked') el.checked=!!v; else el.setAttribute(k, v===true?'':v); }
@@ -403,6 +405,17 @@ const qty = v => (v||0).toLocaleString('pt-BR');
 const norm = s => String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim();
 const chaveModelo = s => norm(s).replace(/\s+/g,''); // '13 PRO' = '13PRO', mas '13 PRO MAX' é outro
 const r4 = v => Math.round(v*10000)/10000;
+// Só deixa digitar número: inteiros (quantidade), dinheiro (vírgula e ponto) e telefone
+const TIPO_CAMPO = el => el.tagName!=='INPUT' ? null
+  : el.getAttribute('inputmode')==='numeric' ? 'int'
+  : (el.classList.contains('money')||el.getAttribute('inputmode')==='decimal') ? 'dec'
+  : el.type==='tel' ? 'tel' : null;
+const LIMPA_CAMPO = { int:v=>v.replace(/\D/g,''), dec:v=>{ v=v.replace(/[^\d.,]/g,''); const i=v.indexOf(','); return i<0?v:v.slice(0,i+1)+v.slice(i+1).replace(/,/g,''); }, tel:v=>v.replace(/[^\d()+\-\s]/g,'') };
+document.addEventListener('beforeinput',e=>{ const t=TIPO_CAMPO(e.target); if(!t||!e.data||!e.inputType.startsWith('insert')) return;
+  if(LIMPA_CAMPO[t](e.data)!==e.data&&LIMPA_CAMPO[t](e.data)==='') e.preventDefault(); },true);
+document.addEventListener('input',e=>{ const el=e.target, t=TIPO_CAMPO(el); if(!t) return; const v=el.value, l=LIMPA_CAMPO[t](v); if(l===v) return;
+  let pos=null; try{ pos=el.selectionStart; }catch{} el.value=l;
+  if(pos!=null){ const novo=Math.max(0,pos-(v.length-l.length)); try{ el.setSelectionRange(novo,novo); }catch{} } },true);
 const parseMoney = s => { if(typeof s==='number') return s; const t=String(s||'').trim().replace(/[R$\s]/g,''); if(!t) return null; const v=parseFloat(t.includes(',')?t.replace(/\./g,'').replace(',','.'):t); return isNaN(v)?null:v; };
 function toast(msg){ const t=$('#toast'); t.textContent=msg; t.hidden=false; clearTimeout(toast._t); toast._t=setTimeout(()=>t.hidden=true,3200); }
 const fotoSrc = id => id ? '/_blob/'+id : null;
@@ -959,7 +972,7 @@ function painelCarrinho(cx){
   box.append(h('div',{class:'row'},h('label',{for:'pdv-cli',class:'muted'},'Cliente'),sel));
   if(P.novoCli) box.append(h('div',{class:'row'},
     h('input',{type:'text',id:'nc-nome',placeholder:'Nome do cliente ou da loja',value:P.novoCli.nome,style:'flex:2;min-width:150px',oninput:e=>P.novoCli.nome=e.target.value}),
-    h('input',{type:'text',id:'nc-tel',placeholder:'Telefone',value:P.novoCli.telefone,style:'flex:1;min-width:110px',oninput:e=>P.novoCli.telefone=e.target.value}),
+    h('input',{type:'tel',id:'nc-tel',placeholder:'Telefone',value:P.novoCli.telefone,style:'flex:1;min-width:110px',oninput:e=>P.novoCli.telefone=e.target.value}),
     h('button',{class:'btn small primary',onclick:salvarCliente},'Salvar'),h('button',{class:'btn small',onclick:()=>{P.novoCli=null;renderVender();}},'Cancelar')));
   // desconto e pagamento
   box.append(h('div',{class:'row'},h('label',{for:'pdv-desc',class:'muted'},'Desconto (R$)'),h('input',{type:'text',inputmode:'decimal',class:'money',id:'pdv-desc',value:P.desconto,placeholder:'0,00',onchange:e=>{P.desconto=e.target.value;renderVender();}})));

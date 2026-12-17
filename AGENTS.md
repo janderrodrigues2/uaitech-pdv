@@ -34,6 +34,8 @@ Os dois usam o mesmo banco D1 (`uaitech`). Este grava; o catálogo só lê.
 - Só se vende com o caixa aberto. Venda a prazo exige cliente. Editar, cancelar ou devolver venda devolve o estoque.
 - Pagamento na venda: uma caixa com Dinheiro, Pix, Cartão de débito, Cartão de crédito ou A prazo (sem escolha não finaliza). "Dividir em duas formas": digita-se o valor da 1ª e o resto vai para a 2ª (que pode ser A prazo). Isso vira o mesmo `pagamentos` de sempre (`ajustarPags`); vendas antigas com 3+ formas abrem na lista livre antiga. Recebimentos de fiado feitos depois (`pendencia`) aparecem só para leitura ao editar.
 - Na tela de vender, a explicação da busca fica no botão "?" ao lado dela.
+- Campo de número só aceita número: `h()` troca `type:number` por texto com `inputmode=numeric` (só dígitos); `class="money"` ou `inputmode=decimal` aceita dígitos, ponto e uma vírgula; `type=tel` aceita dígitos, espaço, `()+-`. O filtro é global (`TIPO_CAMPO`/`LIMPA_CAMPO`), então campo novo só precisa usar esses atributos.
+- Enquanto o banco conecta, as telas mostram "Carregando…".
 - Cliente com dívida não pode ser apagado.
 - Capas não se separam por cor; películas sim. Modelos 13, 13 Pro e 13 Pro Max são diferentes.
 - Custo unitário = subtotal do item ÷ quantidade, com frete rateado pelo valor; o estoque guarda o custo médio.
