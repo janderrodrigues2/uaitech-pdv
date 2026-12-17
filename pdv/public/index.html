@@ -648,7 +648,7 @@ function renderRevisao(){
     h('div',null,h('div',{class:'k'},'Valor dos itens'),h('div',{class:'v'},R$(c.totalItens))),
     h('label',null,h('div',{class:'k'},'Frete e despesas (R$)'),h('input',{type:'text',id:'frete',class:'money',inputmode:'decimal',value:String(R.frete).replace('.',','),onchange:e=>{R.frete=parseMoney(e.target.value)||0;renderImportar();}})),
     h('span',{class:'spacer'}),
-    !S.db?h('span',{class:'muted'},'Abra no claude.ai para lançar.'):null,
+    !S.db?h('span',{class:'muted'},'Carregando…'):null,
     c.faltando.length?h('span',{class:'bad',style:'font-size:13px'},`Falta custo ou quantidade em ${c.faltando.length} item(ns): ${c.faltando.map(i=>'#'+i.n).join(', ')}`):null,
     h('button',{class:'btn primary',id:'btn-lancar',disabled:!pode,onclick:lancar},'Lançar no estoque')));
   return box;
@@ -904,7 +904,7 @@ function estoqueDisp(variacaoId){ const v=S.variacoes.get(variacaoId); let e=v?.
 function renderVender(){
   const root=$('#v-vender'); const P=S.pdv;
   comFoco(root,()=>{
-    if(!S.db){ root.append(h('div',{class:'panel'},'Abra a página no claude.ai para vender.')); return; }
+    if(!S.db){ root.append(h('div',{class:'panel'},'Carregando…')); return; }
     if(!S.produtos.size){ root.append(h('div',{class:'panel'},h('h2',null,'Ainda não há produtos para vender'),h('p',{class:'muted'},'Lance um pedido de fornecedor ou cadastre produtos à mão em “Produtos e estoque”.'))); return; }
     const cx=caixaAberto();
     if(S.devol){ root.append(painelDevolucao(cx)); return; }
@@ -1148,7 +1148,7 @@ function resumoCaixa(cx){
 function renderCaixa(){
   const root=$('#v-caixa'); const C=S.cx;
   comFoco(root,()=>{
-    if(!S.db){ root.append(h('div',{class:'panel'},'Abra a página no claude.ai para usar o caixa.')); return; }
+    if(!S.db){ root.append(h('div',{class:'panel'},'Carregando…')); return; }
     const cx=caixaAberto();
     if(!cx){
       root.append(h('div',{class:'panel',style:'display:flex;flex-direction:column;gap:10px;max-width:520px'},h('h2',null,'Abrir o caixa'),
@@ -1566,7 +1566,7 @@ function textoRepo(grupo){ const l=[]; for(const [pid,ls] of grupo){ const p=S.p
 function renderReposicao(){
   const root=$('#v-reposicao'); const R=S.repo, C=R.cfg;
   comFoco(root,()=>{
-    if(!S.db){ root.append(h('div',{class:'panel'},'Abra a página no claude.ai para ver a reposição.')); return; }
+    if(!S.db){ root.append(h('div',{class:'panel'},'Carregando…')); return; }
     if(!R.vendas&&!R.carregando){ carregarRepo(); }
     const num=(id,lab,k,tit)=>h('label',{class:'row',style:'gap:6px',title:tit},lab,h('input',{type:'number',min:1,id,value:C[k],style:'width:64px;text-align:right',onchange:e=>{ const n=parseInt(e.target.value,10); if(n>0){ C[k]=n; salvarCfgRepo(); if(k==='dias') carregarRepo(); else renderReposicao(); } }}));
     root.append(h('div',{class:'panel',style:'display:flex;flex-direction:column;gap:8px'},
