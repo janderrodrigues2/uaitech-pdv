@@ -75,18 +75,20 @@
     sincronizando = true;
     try {
       const versoes = await api('versoes');
-      for (const o of ouvintes) {
-        const v = versoes[o.consulta.col] || 0;
-        if (o.v === v) continue;
-        const antes = gravacoes;
-        try {
-          const r = await api('consulta', { method: 'POST', body: o.consulta });
-          // Se houve gravação enquanto buscava, a resposta pode estar velha: busca de novo.
-          if (antes !== gravacoes) { repetir = true; continue; }
-          o.v = v;
-          o.cb(foto(r.docs));
-        } catch (e) { o.erro && o.erro(e); }
-      }
+      // Busca juntas as listas que mudaram, em vez de uma depois da outra.
+      const mudaram = [...ouvintes].filter(o => o.v !== (versoes[o.consulta.col] || 0));
+      const antes = gravacoes;
+      const respostas = await Promise.all(mudaram.map(o =>
+        api('consulta', { method: 'POST', body: o.consulta }).then(r => ({ r }), e => ({ e }))));
+      // Se houve gravação enquanto buscava, a resposta pode estar velha: busca de novo.
+      if (antes !== gravacoes) repetir = true;
+      else mudaram.forEach((o, i) => {
+        const { r, e } = respostas[i];
+        if (e) { o.erro && o.erro(e); return; }
+        if (!ouvintes.has(o)) return;
+        o.v = versoes[o.consulta.col] || 0;
+        o.cb(foto(r.docs));
+      });
     } catch (e) {
       for (const o of ouvintes) if (o.v === null) o.erro && o.erro(e);
     } finally {

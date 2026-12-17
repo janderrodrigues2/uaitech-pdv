@@ -211,8 +211,6 @@ header.top{display:flex !important;align-items:center;gap:12px}
 <div class="toast" id="toast" hidden></div>
 
 <script src="/db-cloud.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
 <script>
 // ===== PARSER (Mercos / meuspedidos layout) =====
 const CORES = ['PRETA','PRETO','BRANCA','BRANCO','AZUL','ROSA','VERMELHA','VERMELHO','VERDE','ROXA','ROXO','LILAS','LILÁS','AMARELA','AMARELO','CINZA','PRATA','DOURADA','DOURADO','TRANSPARENTE','NUDE','BEGE','MARROM','LARANJA','GRAFITE','VINHO','SALMAO','SALMÃO','FUME','FUMÊ','COLORIDA','COLORIDO'];
@@ -423,7 +421,10 @@ document.querySelectorAll('header .logo, .menu-head .logo').forEach(el=>{ el.sty
 $('#scrim').addEventListener('click',()=>abrirMenu(false));
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!$('#menu').hidden){ abrirMenu(false); $('#menu-btn').focus(); } });
 document.querySelectorAll('#menu button[data-v]').forEach(b=>b.addEventListener('click',()=>{ abrirMenu(false); go(b.dataset.v); window.scrollTo(0,0); }));
-function go(v){ S.view=v; const mv=v==='pendencias'||v==='vendas'?'relatorio':v; document.querySelectorAll('#menu button[data-v]').forEach(b=>{ if(b.dataset.v===mv) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current'); });
+// Cada tela tem seu link (#vender, #relatorio, #pendencias...): recarregar mantém a tela e o voltar do celular funciona.
+function telaDoLink(){ const v=decodeURIComponent(location.hash.slice(1)); return VIEWS.includes(v)?v:null; }
+window.addEventListener('hashchange',()=>{ const v=telaDoLink()||'vender'; if(v!==S.view){ go(v,true); window.scrollTo(0,0); } });
+function go(v,doLink){ if(!doLink&&telaDoLink()!==v) history.pushState(null,'','#'+v); S.view=v; const mv=v==='pendencias'||v==='vendas'?'relatorio':v; document.querySelectorAll('#menu button[data-v]').forEach(b=>{ if(b.dataset.v===mv) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current'); });
   const tb=$('#menu button[data-v="'+mv+'"]'); $('#titulo-view').textContent=tb?tb.firstChild.textContent.trim():'';
   VIEWS.forEach(k=>$('#v-'+k).hidden=k!==v); render(); }
 
@@ -436,18 +437,21 @@ function go(v){ S.view=v; const mv=v==='pendencias'||v==='vendas'?'relatorio':v;
   S.db=db; const timer=setTimeout(()=>{ $('#status').textContent='O banco de dados está demorando para responder…'; },10000);
   const done=()=>{ if(S.loaded.p&&S.loaded.v&&S.loaded.e){ clearTimeout(timer); $('#status').textContent='Salvo automaticamente'; } };
   const err=e=>{ clearTimeout(timer); $('#status').textContent='Não consegui ler o banco de dados ('+e.code+').'; };
-  db.collection('produtos').onSnapshot(s=>{ S.produtos=new Map(s.docs.map(d=>[d.id,{id:d.id,...d.data()}])); if(!s.metadata.fromCache){S.loaded.p=true;done();} render(); }, err);
-  db.collection('variacoes').onSnapshot(s=>{ S.variacoes=new Map(s.docs.map(d=>[d.id,{id:d.id,...d.data()}])); if(!s.metadata.fromCache){S.loaded.v=true;done();} render(); }, err);
-  db.collection('modelos').onSnapshot(s=>{ S.modelos=new Map(s.docs.map(d=>[d.id,{id:d.id,...d.data()}])); render(); }, ()=>{});
+  db.collection('produtos').onSnapshot(s=>{ S.produtos=new Map(s.docs.map(d=>[d.id,{id:d.id,...d.data()}])); if(!s.metadata.fromCache){S.loaded.p=true;done();} renderLogo(); }, err);
+  db.collection('variacoes').onSnapshot(s=>{ S.variacoes=new Map(s.docs.map(d=>[d.id,{id:d.id,...d.data()}])); if(!s.metadata.fromCache){S.loaded.v=true;done();} renderLogo(); }, err);
+  db.collection('modelos').onSnapshot(s=>{ S.modelos=new Map(s.docs.map(d=>[d.id,{id:d.id,...d.data()}])); renderLogo(); }, ()=>{});
   iniciarPdv(db); iniciarRepo(db);
-  db.collection('config').onSnapshot(s=>{ const d=s.docs.find(x=>x.id==='precos'); S.precos=d?(d.data().regras||[]):[]; const dc=s.docs.find(x=>x.id==='compat'); S.compat=dc?(dc.data().mapa||{}):{}; render(); },()=>{});
-  db.collection('entradas').onSnapshot(s=>{ S.entradas=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.lancadoEm||'').localeCompare(a.lancadoEm||'')); if(!s.metadata.fromCache){S.loaded.e=true;done();} render(); }, err);
+  db.collection('config').onSnapshot(s=>{ const d=s.docs.find(x=>x.id==='precos'); S.precos=d?(d.data().regras||[]):[]; const dc=s.docs.find(x=>x.id==='compat'); S.compat=dc?(dc.data().mapa||{}):{}; renderLogo(); },()=>{});
+  db.collection('entradas').onSnapshot(s=>{ S.entradas=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.lancadoEm||'').localeCompare(a.lancadoEm||'')); if(!s.metadata.fromCache){S.loaded.e=true;done();} renderLogo(); }, err);
 })();
 
 function varsDe(pid){ return [...S.variacoes.values()].filter(v=>v.produtoId===pid).sort((a,b)=>(a.modelo||'').localeCompare(b.modelo||'','pt')||(a.cor||'').localeCompare(b.cor||'','pt')); }
 function precoDe(v){ const p=S.produtos.get(v.produtoId); return v.precoVenda!=null ? v.precoVenda : (p?.precoVenda ?? null); }
 
 // ---------- render ----------
+// Várias coleções chegam juntas: desenha a tela uma vez só por quadro.
+let renderMarcado=false;
+function renderLogo(){ if(renderMarcado) return; renderMarcado=true; requestAnimationFrame(()=>{ renderMarcado=false; render(); }); }
 function render(){ try{ atualizarBadge(); }catch(e){} if(S.view==='vender') renderVender(); else if(S.view==='caixa') renderCaixa(); else if(S.view==='pendencias') renderPendencias(); else if(S.view==='vendas'){ if(!HV.itens&&!HV.carregando&&S.db) carregarHistVendas(); else renderHistVendas(); } else if(S.view==='relatorio'){ if(!S.rel.dados&&!S.rel.carregando&&S.db) carregarRelatorio(); else renderRelatorio(); } else if(S.view==='clientes') renderClientes(); else if(S.view==='perdas') renderPerdas(); else if(S.view==='reposicao') renderReposicao(); else if(S.view==='importar') renderImportar(); else if(S.view==='produtos') renderProdutos(); else if(S.view==='modelos') renderModelos(); else if(S.view==='entradas') renderEntradas(); else if(S.view==='historico') renderHistorico(); else if(S.view==='funcionarios') renderFuncionarios(); }
 
 // ===== ADMINISTRAÇÃO (só o dono): funcionários e histórico de alterações =====
@@ -542,9 +546,14 @@ function renderImportar(){
   window.scrollTo(0,keepScroll);
 }
 
+// O leitor de PDF é grande: só baixa quando alguém importa um pedido.
+let pdfPronto=null;
+function carregarScript(src){ return new Promise((ok,falha)=>{ const e=document.createElement('script'); e.src=src; e.onload=ok; e.onerror=()=>falha(new Error('Não consegui baixar o leitor de PDF. Confira a internet.')); document.head.appendChild(e); }); }
+function carregarPdfJs(){ if(window.pdfjsLib) return Promise.resolve(); const b='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/'; return pdfPronto||(pdfPronto=carregarScript(b+'pdf.min.js').then(()=>carregarScript(b+'pdf.worker.min.js')).catch(e=>{ pdfPronto=null; throw e; })); }
 async function abrirPdf(file){
   S.rev={lendo:true}; renderImportar();
   try{
+    await carregarPdfJs();
     const buf=new Uint8Array(await file.arrayBuffer());
     const doc=await pdfjsLib.getDocument({data:buf}).promise;
     const ped=parsePedido(await lerPdf(doc,pdfjsLib.OPS));
@@ -838,11 +847,11 @@ Object.assign(S,{ clientes:new Map(), caixas:[], vendasRec:[], vendasPend:[], re
   rec:{}, abertaVenda:null, cancelar:null });
 
 function iniciarPdv(db){
-  db.collection('clientes').onSnapshot(s=>{ S.clientes=new Map(s.docs.map(d=>[d.id,{id:d.id,...d.data()}])); render(); },()=>{});
-  db.collection('caixas').onSnapshot(s=>{ S.caixas=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.abertoEm||'').localeCompare(a.abertoEm||'')); render(); },()=>{});
-  db.collection('vendas').orderBy('criadoEm','desc').limit(500).onSnapshot(s=>{ S.vendasRec=s.docs.map(d=>({id:d.id,...d.data()})); render(); },()=>{});
-  db.collection('vendas').where('pendente','>',0.009).onSnapshot(s=>{ S.vendasPend=s.docs.map(d=>({id:d.id,...d.data()})).filter(v=>v.status!=='cancelada'); render(); },()=>{});
-  db.collection('recebimentos').orderBy('em','desc').limit(500).onSnapshot(s=>{ S.receb=s.docs.map(d=>({id:d.id,...d.data()})); render(); },()=>{});
+  db.collection('clientes').onSnapshot(s=>{ S.clientes=new Map(s.docs.map(d=>[d.id,{id:d.id,...d.data()}])); renderLogo(); },()=>{});
+  db.collection('caixas').onSnapshot(s=>{ S.caixas=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.abertoEm||'').localeCompare(a.abertoEm||'')); renderLogo(); },()=>{});
+  db.collection('vendas').orderBy('criadoEm','desc').limit(500).onSnapshot(s=>{ S.vendasRec=s.docs.map(d=>({id:d.id,...d.data()})); renderLogo(); },()=>{});
+  db.collection('vendas').where('pendente','>',0.009).onSnapshot(s=>{ S.vendasPend=s.docs.map(d=>({id:d.id,...d.data()})).filter(v=>v.status!=='cancelada'); renderLogo(); },()=>{});
+  db.collection('recebimentos').orderBy('em','desc').limit(500).onSnapshot(s=>{ S.receb=s.docs.map(d=>({id:d.id,...d.data()})); renderLogo(); },()=>{});
 }
 const caixaAberto=()=>S.caixas.find(c=>c.status==='aberto')||null;
 const r2=v=>Math.round((v+Number.EPSILON)*100)/100;
@@ -1583,7 +1592,8 @@ function alertas(){ const out=[]; for(const v of S.variacoes.values()){ if(!S.pr
 function atualizarBadge(){ const n=alertas().length; const b=document.getElementById('badge-alerta'); if(b){ b.hidden=!n; b.textContent=n; } const m=document.getElementById('badge-menu'); if(m) m.hidden=!n; }
 function notificar(t,msg){ try{ if(!('Notification' in window)) return; if(Notification.permission==='granted') new Notification(t,{body:msg}); }catch(e){} }
 
-go(S.view);
+if(!telaDoLink()) history.replaceState(null,'','#'+S.view);
+go(telaDoLink()||S.view,true);
 </script>
 
 </body></html>

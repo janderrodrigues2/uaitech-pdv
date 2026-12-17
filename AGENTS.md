@@ -22,6 +22,8 @@ Os dois usam o mesmo banco D1 (`uaitech`). Este grava; o catálogo só lê.
 - Relatório tem três abas: Período (vendas de um intervalo de datas), Histórico (todas as vendas, da mais nova para a mais antiga, 50 por vez com "Carregar mais", e busca por nº ou cliente) e A receber (fiados por cliente, com o relatório de fiados: imprimir/PDF em duas opções: simplificado (só nome e valor de cada cliente) ou completo (resumo por cliente e depois as vendas em aberto de cada um), copiar texto para WhatsApp (cliente, total e, embaixo, data e valor de cada pendência) e baixar planilha CSV).
 - Telas só do dono (menu Administração): Funcionários (cadastrar, trocar senha, desativar) e Histórico de alterações.
 - `schema.sql`: tabelas do D1, usadas também pelo catálogo (`contas` e `sessoes` são só dele; o PDV não as expõe). `funcionarios` e `historico` são só do PDV. Ao publicar uma mudança de tabela, aplique o schema no banco publicado antes do deploy (`wrangler d1 execute uaitech --remote --file schema.sql`).
+- Cada tela tem seu link no endereço (`#vender`, `#relatorio`, `#vendas`, `#pendencias`, `#clientes`...): recarregar mantém a tela e o voltar do navegador volta para a tela anterior. Tela nova entra na lista `VIEWS`.
+- Desempenho: o leitor de PDF (pdf.js, cdnjs) só é baixado quando alguém importa um pedido; o `db-cloud.js` busca juntas as coleções que mudaram; as atualizações do banco redesenham a tela no máximo uma vez por quadro (`renderLogo`).
 - O importador de PDF recorta cada foto em alta resolução (escala 8 sobre a página).
 - `scripts/definir-senhas.ps1` (atalho `CRIAR-SENHAS.cmd`): define as senhas e republica.
 - `scripts/importar.mjs`: carrega uma exportação no banco. Com `--substituir` **apaga os dados atuais**; só com autorização do dono.
