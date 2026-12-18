@@ -1094,16 +1094,14 @@ function pdfVenda(v){
   doc.setTextColor(102); for(const d of devs){ doc.text(t(`Devolução em ${dataHora(d.em)}: ${d.itens.map(i=>`${i.qtd}× ${i.modelo}`).join(', ')} (${R$(d.valor)})`).slice(0,120),M,y); y+=5; }
   const n=doc.getNumberOfPages(); for(let pg=1;pg<=n;pg++){ doc.setPage(pg); doc.setFontSize(8); doc.setTextColor(140); doc.text(t(`Uai Tech · Pedido nº ${v.numero}`+(n>1?` · página ${pg} de ${n}`:'')),W/2,290,{align:'center'}); }
   return doc.output('blob'); }
-async function enviarPdfVenda(v){
-  if(enviarPdfVenda.ocupado) return; enviarPdfVenda.ocupado=true; toast('Gerando o PDF…');
+// Abre o PDF numa aba nova para ver (a janela abre já no toque, senão o celular bloqueia).
+async function abrirPdfVenda(v){
+  const w=window.open('','_blank'); if(w){ try{ w.document.title='Pedido nº '+v.numero; w.document.body.style.cssText='font:16px system-ui;padding:24px;color:#555'; w.document.body.textContent='Gerando o PDF…'; }catch(e){} }
   try{ await carregarJsPdf();
-    const nome=`Pedido ${v.numero} - Uai Tech.pdf`; const arq=new File([pdfVenda(v)],nome,{type:'application/pdf'});
-    if(navigator.canShare&&navigator.canShare({files:[arq]})){
-      try{ await navigator.share({files:[arq],title:`Pedido nº ${v.numero}`}); toast('PDF pronto.'); }
-      catch(e){ if(e.name!=='AbortError'){ baixarArquivo(nome,arq,'application/pdf'); toast('PDF baixado. Anexe no WhatsApp do cliente.'); } } }
-    else { baixarArquivo(nome,arq,'application/pdf'); toast('PDF baixado. Anexe no WhatsApp do cliente.'); }
-  }catch(e){ toast(e.message||'Não consegui gerar o PDF.'); }
-  finally{ enviarPdfVenda.ocupado=false; } }
+    const nome=`Pedido ${v.numero} - Uai Tech.pdf`; const url=URL.createObjectURL(new File([pdfVenda(v)],nome,{type:'application/pdf'}));
+    if(w&&!w.closed) w.location.href=url; else baixarArquivo(nome,pdfVenda(v),'application/pdf');
+    setTimeout(()=>URL.revokeObjectURL(url),120000);
+  }catch(e){ if(w&&!w.closed) w.close(); toast(e.message||'Não consegui gerar o PDF.'); } }
 async function copiar(txt){ try{ await navigator.clipboard.writeText(txt); toast('Copiado. É só colar no WhatsApp.'); }catch(e){ toast('Não deu para copiar automaticamente neste aparelho.'); } }
 
 
@@ -1170,7 +1168,7 @@ async function devolver(v){ const D=S.devol; const c=calcDevol(v); if(!c.pecas) 
 // lista de vendas reaproveitada no caixa e no relatório
 function listaVendas(vendas){
   if(!vendas.length) return h('p',{class:'muted'},'Nenhuma venda.');
-  // baixa o gerador antes do toque: o celular só abre o compartilhar se o PDF sair na hora
+  // baixa o gerador de PDF antes do toque, para o PDF abrir na hora
   if(!window.jspdf&&!jsPdfPronto) setTimeout(()=>carregarJsPdf().catch(()=>{}),1500);
   return h('div',{class:'tablewrap'},h('table',null,
     h('thead',null,h('tr',null,h('th',null,'Nº'),h('th',null,'Quando'),h('th',null,'Cliente'),h('th',{class:'n'},'Peças'),h('th',{class:'n'},'Total'),h('th',{class:'n'},'Lucro'),h('th',{class:'n'},'A receber'),h('th',null,''))),
@@ -1181,7 +1179,7 @@ function listaVendas(vendas){
         h('td',{class:'n'},canc?'—':R$(v.lucro)),h('td',{class:'n '+(v.pendente>0?'bad':'')},v.pendente>0?R$(v.pendente):'—'),
         h('td',null,h('span',{class:'row',style:'gap:4px;flex-wrap:nowrap'},
           h('button',{class:'btn small',onclick:()=>{ S.abertaVenda=aberta?null:v.id; render(); }},aberta?'Fechar':'Ver'),
-          !canc?h('button',{class:'btn small',title:'Gerar um PDF do pedido para mandar ao cliente',onclick:()=>enviarPdfVenda(v)},'PDF'):null,
+          !canc?h('button',{class:'btn small',title:'Ver o pedido em PDF',onclick:()=>abrirPdfVenda(v)},'PDF'):null,
           !canc?h('button',{class:'btn small',onclick:()=>editarVenda(v)},'Editar'):null,
           !canc&&v.itens&&v.itens.length?h('button',{class:'btn small',onclick:()=>abrirDevolucao(v)},'Devolver'):null,
           !canc?(S.cancelar===v.id
@@ -1193,7 +1191,7 @@ function listaVendas(vendas){
           h('tbody',null,...v.itens.map(i=>h('tr',null,h('td',null,i.produto),h('td',null,i.modelo),h('td',{class:'n'},qty(i.qtd)),h('td',{class:'n'},R$(i.preco)),h('td',{class:'n muted'},R$(i.custo)),h('td',{class:'n'},R$(i.qtd*(i.preco-i.custo)))))))),
         ...(v.devolucoes||[]).map(d=>h('p',{class:'muted',style:'margin:0 0 6px;font-size:13px'},`↩ Devolução em ${dataHora(d.em)}: `+d.itens.map(i=>`${i.qtd}× ${i.modelo}`).join(', ')+` · ${R$(d.valor)} · ${d.forma}`)),
         h('div',{class:'row'},h('span',{class:'muted'},(v.pagamentos||[]).map(p=>`${p.devolucao?'Devolução '+p.forma:p.forma} ${R$(p.valor)}`).join(' · ')||'Sem pagamento registrado'),h('span',{class:'spacer'}),
-          !canc?h('button',{class:'btn small',onclick:()=>enviarPdfVenda(v)},'Enviar PDF'):null,
+          !canc?h('button',{class:'btn small',onclick:()=>abrirPdfVenda(v)},'Ver PDF'):null,
           h('button',{class:'btn small',onclick:()=>copiar(textoVenda(v))},'Copiar para WhatsApp'))));
       return [linha,det]; }))));
 }

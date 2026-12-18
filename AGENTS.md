@@ -36,7 +36,7 @@ Os dois usam o mesmo banco D1 (`uaitech`). Este grava; o catálogo só lê.
 - Na tela de vender, a explicação da busca fica no botão "?" ao lado dela.
 - Campo de número só aceita número: `h()` troca `type:number` por texto com `inputmode=numeric` (só dígitos); `class="money"` ou `inputmode=decimal` aceita dígitos, ponto e uma vírgula; `type=tel` aceita dígitos, espaço, `()+-`. O filtro é global (`TIPO_CAMPO`/`LIMPA_CAMPO`), então campo novo só precisa usar esses atributos.
 - Enquanto o banco conecta, as telas mostram "Carregando…".
-- Pedido em PDF para o cliente: botão "PDF" nas listas de vendas (`enviarPdfVenda`/`pdfVenda`, jsPDF do cdnjs, baixado quando a lista aparece). Leva só preço de venda, pagamentos, a prazo e devoluções; **nunca** custo nem lucro. No celular abre o compartilhar (WhatsApp); no computador baixa o arquivo.
+- Pedido em PDF para o cliente: botão "PDF" nas listas de vendas (`abrirPdfVenda`/`pdfVenda`, jsPDF do cdnjs, baixado quando a lista aparece). Leva só preço de venda, pagamentos, a prazo e devoluções; **nunca** custo nem lucro. Abre o PDF numa aba nova para ver (dali dá para salvar ou compartilhar); se o navegador bloquear a aba, baixa o arquivo.
 - Cliente com dívida não pode ser apagado.
 - Capas não se separam por cor; películas sim. Modelos 13, 13 Pro e 13 Pro Max são diferentes.
 - Custo unitário = subtotal do item ÷ quantidade, com frete rateado pelo valor; o estoque guarda o custo médio.
