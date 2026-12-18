@@ -561,7 +561,7 @@ function renderImportar(){
 
 // O leitor de PDF é grande: só baixa quando alguém importa um pedido.
 let pdfPronto=null;
-function carregarScript(src){ return new Promise((ok,falha)=>{ const e=document.createElement('script'); e.src=src; e.onload=ok; e.onerror=()=>falha(new Error('Não consegui baixar o leitor de PDF. Confira a internet.')); document.head.appendChild(e); }); }
+function carregarScript(src,erro){ return new Promise((ok,falha)=>{ const e=document.createElement('script'); e.src=src; e.onload=ok; e.onerror=()=>{ e.remove(); falha(new Error(erro||'Não consegui baixar o leitor de PDF. Confira a internet.')); }; document.head.appendChild(e); }); }
 function carregarPdfJs(){ if(window.pdfjsLib) return Promise.resolve(); const b='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/'; return pdfPronto||(pdfPronto=carregarScript(b+'pdf.min.js').then(()=>carregarScript(b+'pdf.worker.min.js')).catch(e=>{ pdfPronto=null; throw e; })); }
 async function abrirPdf(file){
   S.rev={lendo:true}; renderImportar();
@@ -1056,6 +1056,54 @@ function textoVenda(v){ const l=[`Pedido nº ${v.numero} · ${dataHora(v.criadoE
   for(const i of v.itens) l.push(`${i.qtd}× ${i.produto} · ${i.modelo} · ${R$(i.preco)} = ${R$(i.qtd*i.preco)}`);
   l.push('',`Peças: ${v.pecas}`); if(v.desconto) l.push(`Desconto: ${R$(v.desconto)}`); l.push(`Total: ${R$(v.total)}`);
   for(const p of v.pagamentos||[]) l.push(`${p.forma}: ${R$(p.valor)}`); if(v.pendente>0) l.push(`A prazo: ${R$(v.pendente)}`); return l.join('\n'); }
+// PDF do pedido para mandar ao cliente: preços de venda e pagamentos, nunca custo nem lucro.
+let jsPdfPronto=null;
+function carregarJsPdf(){ if(window.jspdf) return Promise.resolve(); return jsPdfPronto||(jsPdfPronto=carregarScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js','Não consegui baixar o gerador de PDF. Confira a internet.').catch(e=>{ jsPdfPronto=null; throw e; })); }
+function pdfVenda(v){
+  const {jsPDF}=window.jspdf; const doc=new jsPDF({unit:'mm',format:'a4'}); const W=210, M=14, L=W-2*M;
+  const t=x=>String(x??'').replace(/[\u202f\u00a0]/g,' ').replace(/[^\x20-\xff]/g,'');
+  const din=x=>t(R$(x));
+  const marca=document.querySelector('header .logo img:not(.ic)');
+  doc.setFillColor(17,17,17); doc.rect(0,0,W,24,'F'); doc.setFillColor(227,30,53); doc.rect(0,24,W,1.2,'F');
+  if(marca){ try{ const r=(marca.naturalWidth||289)/(marca.naturalHeight||64); doc.addImage(marca.src,'PNG',M,7,10*r,10); }catch(e){ doc.setTextColor(255); doc.setFont('helvetica','bold'); doc.setFontSize(16); doc.text('UAI TECH',M,15); } }
+  doc.setTextColor(255); doc.setFont('helvetica','bold'); doc.setFontSize(15); doc.text(t(`Pedido nº ${v.numero}`),W-M,12,{align:'right'});
+  doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(190); doc.text(t(dataHora(v.criadoEm)),W-M,18,{align:'right'});
+  let y=34; doc.setTextColor(102); doc.setFontSize(8); doc.text('CLIENTE',M,y); doc.setTextColor(17); doc.setFontSize(12); doc.setFont('helvetica','bold'); doc.text(t(v.clienteNome||'Cliente avulso'),M,y+6);
+  y+=16;
+  const col=[{x:M+9,a:'right',n:'Qtd'},{x:M+14,w:66,n:'Produto'},{x:M+84,w:38,n:'Modelo'},{x:M+L-36,a:'right',n:'Preço'},{x:M+L,a:'right',n:'Total'}];
+  const cab=()=>{ doc.setFont('helvetica','bold'); doc.setFontSize(8); doc.setTextColor(102);
+    col.forEach(c=>doc.text(c.n.toUpperCase(),c.x,y,{align:c.a||'left'})); y+=2; doc.setDrawColor(150); doc.setLineWidth(.3); doc.line(M,y,W-M,y); y+=5; };
+  cab(); doc.setFont('helvetica','normal'); doc.setFontSize(10);
+  v.itens.forEach((i,k)=>{ const prod=doc.splitTextToSize(t(i.produto),col[1].w), mod=doc.splitTextToSize(t(i.modelo),col[2].w); const hL=Math.max(prod.length,mod.length)*4.4+2.4;
+    if(y+hL>280){ doc.addPage(); y=18; cab(); doc.setFont('helvetica','normal'); doc.setFontSize(10); }
+    if(k%2){ doc.setFillColor(244,244,244); doc.rect(M,y-4.2,L,hL,'F'); }
+    doc.setTextColor(17); doc.text(qty(i.qtd),col[0].x,y,{align:'right'}); doc.text(prod,col[1].x,y); doc.text(mod,col[2].x,y);
+    doc.text(din(i.preco),col[3].x,y,{align:'right'}); doc.text(din(i.qtd*i.preco),col[4].x,y,{align:'right'}); y+=hL; });
+  const linhas=[['Peças',qty(v.pecas)]]; if(v.desconto) linhas.push(['Subtotal',din(v.bruto||(v.total+v.desconto))],['Desconto','- '+din(v.desconto)]);
+  const pags=(v.pagamentos||[]).filter(p=>!p.devolucao&&p.valor>0); const devs=v.devolucoes||[];
+  const altura=linhas.length*6+14+(pags.length+(v.pendente>0?1:0))*5.5+(pags.length||v.pendente>0?6:0)+devs.length*5+16;
+  if(y+altura>285){ doc.addPage(); y=18; }
+  doc.setDrawColor(17); doc.setLineWidth(.6); doc.line(M,y-2,W-M,y-2); y+=4;
+  doc.setFontSize(10); for(const [a,b] of linhas){ doc.setTextColor(85); doc.text(a,W-M-50,y); doc.setTextColor(17); doc.text(b,W-M,y,{align:'right'}); y+=6; }
+  doc.setFillColor(255,240,242); doc.setDrawColor(227,30,53); doc.setLineWidth(.4); doc.roundedRect(W-M-70,y-4,70,11,1.5,1.5,'FD');
+  doc.setFont('helvetica','bold'); doc.setFontSize(12); doc.setTextColor(227,30,53); doc.text('Total',W-M-66,y+3.5); doc.text(din(v.total),W-M-4,y+3.5,{align:'right'}); y+=16;
+  doc.setFont('helvetica','normal'); doc.setFontSize(9.5);
+  if(pags.length||v.pendente>0){ doc.setTextColor(102); doc.setFontSize(8); doc.text('PAGAMENTO',M,y); y+=5.5; doc.setFontSize(9.5); doc.setTextColor(17);
+    for(const p of pags){ doc.text(t(p.forma),M,y); doc.text(din(p.valor),M+60,y,{align:'right'}); y+=5.5; }
+    if(v.pendente>0){ doc.setFont('helvetica','bold'); doc.text('A prazo (em aberto)',M,y); doc.text(din(v.pendente),M+60,y,{align:'right'}); doc.setFont('helvetica','normal'); y+=5.5; } y+=2; }
+  doc.setTextColor(102); for(const d of devs){ doc.text(t(`Devolução em ${dataHora(d.em)}: ${d.itens.map(i=>`${i.qtd}× ${i.modelo}`).join(', ')} (${R$(d.valor)})`).slice(0,120),M,y); y+=5; }
+  const n=doc.getNumberOfPages(); for(let pg=1;pg<=n;pg++){ doc.setPage(pg); doc.setFontSize(8); doc.setTextColor(140); doc.text(t(`Uai Tech · Pedido nº ${v.numero}`+(n>1?` · página ${pg} de ${n}`:'')),W/2,290,{align:'center'}); }
+  return doc.output('blob'); }
+async function enviarPdfVenda(v){
+  if(enviarPdfVenda.ocupado) return; enviarPdfVenda.ocupado=true; toast('Gerando o PDF…');
+  try{ await carregarJsPdf();
+    const nome=`Pedido ${v.numero} - Uai Tech.pdf`; const arq=new File([pdfVenda(v)],nome,{type:'application/pdf'});
+    if(navigator.canShare&&navigator.canShare({files:[arq]})){
+      try{ await navigator.share({files:[arq],title:`Pedido nº ${v.numero}`}); toast('PDF pronto.'); }
+      catch(e){ if(e.name!=='AbortError'){ baixarArquivo(nome,arq,'application/pdf'); toast('PDF baixado. Anexe no WhatsApp do cliente.'); } } }
+    else { baixarArquivo(nome,arq,'application/pdf'); toast('PDF baixado. Anexe no WhatsApp do cliente.'); }
+  }catch(e){ toast(e.message||'Não consegui gerar o PDF.'); }
+  finally{ enviarPdfVenda.ocupado=false; } }
 async function copiar(txt){ try{ await navigator.clipboard.writeText(txt); toast('Copiado. É só colar no WhatsApp.'); }catch(e){ toast('Não deu para copiar automaticamente neste aparelho.'); } }
 
 
@@ -1122,6 +1170,8 @@ async function devolver(v){ const D=S.devol; const c=calcDevol(v); if(!c.pecas) 
 // lista de vendas reaproveitada no caixa e no relatório
 function listaVendas(vendas){
   if(!vendas.length) return h('p',{class:'muted'},'Nenhuma venda.');
+  // baixa o gerador antes do toque: o celular só abre o compartilhar se o PDF sair na hora
+  if(!window.jspdf&&!jsPdfPronto) setTimeout(()=>carregarJsPdf().catch(()=>{}),1500);
   return h('div',{class:'tablewrap'},h('table',null,
     h('thead',null,h('tr',null,h('th',null,'Nº'),h('th',null,'Quando'),h('th',null,'Cliente'),h('th',{class:'n'},'Peças'),h('th',{class:'n'},'Total'),h('th',{class:'n'},'Lucro'),h('th',{class:'n'},'A receber'),h('th',null,''))),
     h('tbody',null,...vendas.flatMap(v=>{ const canc=v.status==='cancelada'; const aberta=S.abertaVenda===v.id;
@@ -1131,6 +1181,7 @@ function listaVendas(vendas){
         h('td',{class:'n'},canc?'—':R$(v.lucro)),h('td',{class:'n '+(v.pendente>0?'bad':'')},v.pendente>0?R$(v.pendente):'—'),
         h('td',null,h('span',{class:'row',style:'gap:4px;flex-wrap:nowrap'},
           h('button',{class:'btn small',onclick:()=>{ S.abertaVenda=aberta?null:v.id; render(); }},aberta?'Fechar':'Ver'),
+          !canc?h('button',{class:'btn small',title:'Gerar um PDF do pedido para mandar ao cliente',onclick:()=>enviarPdfVenda(v)},'PDF'):null,
           !canc?h('button',{class:'btn small',onclick:()=>editarVenda(v)},'Editar'):null,
           !canc&&v.itens&&v.itens.length?h('button',{class:'btn small',onclick:()=>abrirDevolucao(v)},'Devolver'):null,
           !canc?(S.cancelar===v.id
@@ -1142,6 +1193,7 @@ function listaVendas(vendas){
           h('tbody',null,...v.itens.map(i=>h('tr',null,h('td',null,i.produto),h('td',null,i.modelo),h('td',{class:'n'},qty(i.qtd)),h('td',{class:'n'},R$(i.preco)),h('td',{class:'n muted'},R$(i.custo)),h('td',{class:'n'},R$(i.qtd*(i.preco-i.custo)))))))),
         ...(v.devolucoes||[]).map(d=>h('p',{class:'muted',style:'margin:0 0 6px;font-size:13px'},`↩ Devolução em ${dataHora(d.em)}: `+d.itens.map(i=>`${i.qtd}× ${i.modelo}`).join(', ')+` · ${R$(d.valor)} · ${d.forma}`)),
         h('div',{class:'row'},h('span',{class:'muted'},(v.pagamentos||[]).map(p=>`${p.devolucao?'Devolução '+p.forma:p.forma} ${R$(p.valor)}`).join(' · ')||'Sem pagamento registrado'),h('span',{class:'spacer'}),
+          !canc?h('button',{class:'btn small',onclick:()=>enviarPdfVenda(v)},'Enviar PDF'):null,
           h('button',{class:'btn small',onclick:()=>copiar(textoVenda(v))},'Copiar para WhatsApp'))));
       return [linha,det]; }))));
 }
